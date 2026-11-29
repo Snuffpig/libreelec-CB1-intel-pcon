@@ -1,18 +1,22 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Sheridan <sheridan@local>
-Date: Wed, 25 Nov 2026 16:56:00 +0000
-Subject: [PATCH] [python] Fix xbmcgui.Action richcompare (!=) under SWIG -builtin
+From 5f6b2304059f238bd33baf2dd89d2526d14eac7e Mon Sep 17 00:00:00 2001
+From: Snuffpig <181518943+Snuffpig@users.noreply.github.com>
+Date: Wed, 25 Nov 2026 17:14:57 +0000
+Subject: [PATCH] [python] Fix xbmcgui.Action != comparison under SWIG -builtin
 
-Removing the tp_richcompare slot override on Action::__eq__ lets SWIG's
-generated richcompare dispatcher handle both Py_EQ (__eq__) and Py_NE
-(__ne__), instead of routing != into _wrap_Action___eq__ and ignoring op.
+Since 7dca923c26 ([python] Generate the bindings directly with SWIG, drop Java/Groovy), xbmcgui.Action overrides tp_richcompare directly with Action::__eq__, which ignores the comparison operator (Py_EQ vs Py_NE). As a result, comparing an Action with != returns the same result as == instead of negating it.
+
+Drop the tp_richcompare slot override and add __ne__ alongside __eq__ so SWIG's generated SwigPyBuiltin__XBMCAddon__xbmcgui__Action_richcompare dispatcher handles both Py_EQ and Py_NE.
+
+(cherry picked from commit 8537e4fb909addd410b2d848dd344e6381096dc4)
 ---
- xbmc/interfaces/swig/AddonModuleXbmcgui.i | 19 +++++++++++++++++--
- 1 file changed, 17 insertions(+), 2 deletions(-)
+ xbmc/interfaces/swig/AddonModuleXbmcgui.i | 18 +++++++++++++++++-
+ 1 file changed, 17 insertions(+), 1 deletion(-)
 
+diff --git a/xbmc/interfaces/swig/AddonModuleXbmcgui.i b/xbmc/interfaces/swig/AddonModuleXbmcgui.i
+index 972db85a12..f305d16df3 100644
 --- a/xbmc/interfaces/swig/AddonModuleXbmcgui.i
 +++ b/xbmc/interfaces/swig/AddonModuleXbmcgui.i
-@@ -147,8 +147,8 @@
+@@ -147,8 +147,8 @@ namespace XBMCAddon { namespace xbmc {
  %feature("director") WindowXMLDialog;
  
  // scripts compare Actions to ints: a non-Action operand compares against the id.
@@ -22,7 +26,7 @@ generated richcompare dispatcher handle both Py_EQ (__eq__) and Py_NE
  %extend XBMCAddon::xbmcgui::Action {
    PyObject* __eq__(PyObject* obj2) {
      void* argp = 0;
-@@ -166,6 +166,22 @@
+@@ -166,6 +166,22 @@ namespace XBMCAddon { namespace xbmc {
      Py_DECREF(o1);
      return r;
    }
@@ -45,3 +49,6 @@ generated richcompare dispatcher handle both Py_EQ (__eq__) and Py_NE
  }
  
  %include "interfaces/legacy/Window.h"
+-- 
+2.47.3
+
