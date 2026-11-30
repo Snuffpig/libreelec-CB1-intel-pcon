@@ -1,8 +1,8 @@
 From: Bryan Hoban <bryan.hoban@gmail.com>
-Subject: [PATCH] drm/dvbridge: Permit verified DP-to-HDMI bridge routes on R1.0.1
+Subject: [PATCH] drm/dvbridge: Permit verified DP-to-HDMI bridge routes
 
 Allow verified DP-to-HDMI converter routes (link.verified_bridge) alongside
-native HDMI in drm_dvbridge_validate_link() after R1.0.1's linux-9971 split.
+native HDMI in drm_dvbridge_validate_link().
 
 --- a/include/drm/drm_dvbridge.h
 +++ b/include/drm/drm_dvbridge.h

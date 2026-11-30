@@ -8,15 +8,20 @@ them back for the state checker. The DV property appears on HDMI-capable DP
 ports of allowlisted boards (DMI), or of any gen11+ board with i915.dv_pcon=1;
 the converter route itself is checked at modeset.
 
+intel_display_pcon_board() is the single board-level gate shared by all the
+onboard PCON patches (DV, HDR10 settle, 4:2:0 HDR10, HBR audio): gen11+ and
+either i915.dv_pcon=1 or an allowlisted board with i915.dv_pcon=-1. It cannot
+change at runtime, so it is computed once.
+
 Verified: INUSUAL INUC 11i5FL (Tiger Lake, board CM11EBV58W), Sony Bravia 7,
 4K23.976 and 4K59.94 (NUC Display Lab v0.3.0-dvlab, report #13), and Kodi
 playback on LibreELEC-yblod 0.3.4-test1.
 
+diff --git a/drivers/gpu/drm/i915/display/intel_atomic.c b/drivers/gpu/drm/i915/display/intel_atomic.c
+index 1a9aa4323..d44bc6300 100644
 --- a/drivers/gpu/drm/i915/display/intel_atomic.c
 +++ b/drivers/gpu/drm/i915/display/intel_atomic.c
---- a/drivers/gpu/drm/i915/display/intel_atomic.c
-+++ b/drivers/gpu/drm/i915/display/intel_atomic.c
-@@ -114,7 +114,10 @@
+@@ -113,7 +113,10 @@ int intel_digital_connector_atomic_set_property(struct drm_connector *connector,
  
  	if (to_intel_connector(connector)->dv_lab_property &&
  	    property == to_intel_connector(connector)->dv_lab_property) {
@@ -28,9 +33,24 @@ playback on LibreELEC-yblod 0.3.4-test1.
  			return -EINVAL;
  		if (val && !display->params.enable_dv_lab)
  			return -EOPNOTSUPP;
+diff --git a/drivers/gpu/drm/i915/display/intel_display_core.h b/drivers/gpu/drm/i915/display/intel_display_core.h
+index 3b07c6036..abf3bc879 100644
+--- a/drivers/gpu/drm/i915/display/intel_display_core.h
++++ b/drivers/gpu/drm/i915/display/intel_display_core.h
+@@ -656,6 +656,8 @@ struct intel_display {
+ 	struct intel_opregion *opregion;
+ 	struct intel_overlay *overlay;
+ 	struct intel_display_params params;
++	/* Onboard DP-to-HDMI PCON board (0 = not yet checked, 1 = no, 2 = yes) */
++	u8 pcon_board;
+ 	struct intel_vbt_data vbt;
+ 	struct intel_dmc_wl wl;
+ 	struct intel_wm wm;
+diff --git a/drivers/gpu/drm/i915/display/intel_display_params.c b/drivers/gpu/drm/i915/display/intel_display_params.c
+index 3ab9f06d4..23c20db8a 100644
 --- a/drivers/gpu/drm/i915/display/intel_display_params.c
 +++ b/drivers/gpu/drm/i915/display/intel_display_params.c
-@@ -48,6 +48,11 @@
+@@ -49,6 +49,11 @@ intel_display_param_named_unsafe(lvds_channel_mode, int, 0400,
  	 "Specify LVDS channel mode "
  	 "(0=probe BIOS [default], 1=single-channel, 2=dual-channel)");
  
@@ -42,9 +62,11 @@ playback on LibreELEC-yblod 0.3.4-test1.
  intel_display_param_named_unsafe(panel_use_ssc, int, 0400,
  	"Use Spread Spectrum Clock with panels [LVDS/eDP] "
  	"(default: auto from VBT)");
+diff --git a/drivers/gpu/drm/i915/display/intel_display_params.h b/drivers/gpu/drm/i915/display/intel_display_params.h
+index d8c0928c6..3c76c60c4 100644
 --- a/drivers/gpu/drm/i915/display/intel_display_params.h
 +++ b/drivers/gpu/drm/i915/display/intel_display_params.h
-@@ -28,6 +28,7 @@
+@@ -28,6 +28,7 @@ struct drm_printer;
  	param(char *, dmc_firmware_path, NULL, 0400) \
  	param(char *, vbt_firmware, NULL, 0400) \
  	param(int, lvds_channel_mode, 0, 0400) \
@@ -52,6 +74,8 @@ playback on LibreELEC-yblod 0.3.4-test1.
  	param(int, panel_use_ssc, -1, 0600) \
  	param(int, vbt_sdvo_panel_type, -1, 0400) \
  	param(int, enable_dc, -1, 0400) \
+diff --git a/drivers/gpu/drm/i915/display/intel_dp.c b/drivers/gpu/drm/i915/display/intel_dp.c
+index fc53abaf9..3aa89a159 100644
 --- a/drivers/gpu/drm/i915/display/intel_dp.c
 +++ b/drivers/gpu/drm/i915/display/intel_dp.c
 @@ -25,6 +25,7 @@
@@ -70,7 +94,7 @@ playback on LibreELEC-yblod 0.3.4-test1.
  #include "intel_lvds.h"
  #include "intel_modeset_lock.h"
  #include "intel_panel.h"
-@@ -3549,6 +3551,184 @@
+@@ -3549,6 +3551,212 @@ int intel_dp_compute_min_hblank(struct intel_crtc_state *crtc_state,
  	return 0;
  }
  
@@ -96,16 +120,44 @@ playback on LibreELEC-yblod 0.3.4-test1.
 +	{ }
 +};
 +
-+bool intel_dp_pcon_dv_allowed(const struct intel_digital_port *dig_port)
++/*
++ * The one board-level gate for every onboard DP-to-HDMI PCON fixup (DV,
++ * HDR10 settle, 4:2:0 HDR10, HBR audio): gen11+ and either i915.dv_pcon=1
++ * or, with i915.dv_pcon=-1 (default), an allowlisted board. The answer
++ * cannot change at runtime (0400 param, DMI), so it is computed once.
++ */
++bool intel_display_pcon_board(struct intel_display *display)
++{
++	u8 v = READ_ONCE(display->pcon_board);
++
++	if (!v) {
++		bool on = DISPLAY_VER(display) >= 11 &&
++			(display->params.dv_pcon > 0 ||
++			 (display->params.dv_pcon < 0 &&
++			  dmi_check_system(intel_dp_pcon_dv_dmi)));
++
++		v = on ? 2 : 1;
++		WRITE_ONCE(display->pcon_board, v);
++	}
++	return v == 2;
++}
++
++/* This port can carry an onboard PCON (VBT: HDMI-capable, not an LSPCON). */
++static bool intel_dp_pcon_port(const struct intel_digital_port *dig_port)
 +{
 +	struct intel_display *display = to_intel_display(&dig_port->base);
 +	const struct intel_bios_encoder_data *devdata = dig_port->base.devdata;
 +
-+	if (!display->params.enable_dv_lab || DISPLAY_VER(display) < 11 ||
-+	    !display->params.dv_pcon || intel_bios_encoder_is_lspcon(devdata) ||
-+	    !intel_bios_encoder_supports_hdmi(devdata))
-+		return false;
-+	return display->params.dv_pcon > 0 || dmi_check_system(intel_dp_pcon_dv_dmi);
++	return intel_display_pcon_board(display) &&
++		!intel_bios_encoder_is_lspcon(devdata) &&
++		intel_bios_encoder_supports_hdmi(devdata);
++}
++
++bool intel_dp_pcon_dv_allowed(const struct intel_digital_port *dig_port)
++{
++	struct intel_display *display = to_intel_display(&dig_port->base);
++
++	return display->params.enable_dv_lab && intel_dp_pcon_port(dig_port);
 +}
 +
 +/* The sink behind this port is HDMI through a protocol converter. */
@@ -255,7 +307,7 @@ playback on LibreELEC-yblod 0.3.4-test1.
  static bool intel_dp_hdr10_deep_requested(struct intel_encoder *encoder,
  					const struct drm_connector_state *state)
  {
-@@ -3607,7 +3787,9 @@
+@@ -3607,7 +3815,9 @@ intel_dp_compute_config(struct intel_atomic_state *state,
  	if (to_intel_digital_connector_state(conn_state)->dv_hdr10_deep_color &&
  	    !intel_dp_hdr10_deep_requested(encoder, conn_state))
  		return -EINVAL;
@@ -266,7 +318,7 @@ playback on LibreELEC-yblod 0.3.4-test1.
  		ret = intel_dp_compute_formats(encoder, pipe_config, conn_state, false);
  	if (ret)
  		return ret;
-@@ -3684,6 +3866,10 @@
+@@ -3684,6 +3894,10 @@ intel_dp_compute_config(struct intel_atomic_state *state,
  	intel_dp_compute_vsc_sdp(intel_dp, pipe_config, conn_state);
  	intel_dp_compute_hdr_metadata_infoframe_sdp(intel_dp, pipe_config, conn_state);
  
@@ -277,7 +329,7 @@ playback on LibreELEC-yblod 0.3.4-test1.
  	return intel_dp_tunnel_atomic_compute_stream_bw(state, intel_dp, connector,
  							pipe_config);
  }
-@@ -5465,6 +5651,8 @@
+@@ -5465,6 +5679,8 @@ void intel_dp_set_infoframes(struct intel_encoder *encoder,
  	intel_write_dp_sdp(encoder, crtc_state, DP_SDP_ADAPTIVE_SYNC);
  
  	intel_write_dp_sdp(encoder, crtc_state, HDMI_PACKET_TYPE_GAMUT_METADATA);
@@ -286,7 +338,7 @@ playback on LibreELEC-yblod 0.3.4-test1.
  }
  
  static
-@@ -7044,6 +7232,16 @@
+@@ -7044,6 +7260,16 @@ intel_dp_add_properties(struct intel_dp *intel_dp, struct drm_connector *_connec
  		intel_attach_dp_colorspace_property(&connector->base);
  	}
  
@@ -303,7 +355,7 @@ playback on LibreELEC-yblod 0.3.4-test1.
  	if (intel_dp_has_gamut_metadata_dip(&dp_to_dig_port(intel_dp)->base)) {
  		drm_connector_attach_hdr_output_metadata_property(&connector->base);
  		if (DISPLAY_VER(display) >= 9 && !intel_dp_is_edp(intel_dp))
-@@ -7531,9 +7729,11 @@
+@@ -7531,9 +7757,11 @@ int intel_dp_sdp_min_guardband(const struct intel_crtc_state *crtc_state,
  {
  	int sdp_guardband = 0;
  
@@ -316,19 +368,24 @@ playback on LibreELEC-yblod 0.3.4-test1.
  		sdp_guardband = max(sdp_guardband,
  				    intel_dp_get_lines_for_sdp(crtc_state,
  							       HDMI_PACKET_TYPE_GAMUT_METADATA));
+diff --git a/drivers/gpu/drm/i915/display/intel_dp.h b/drivers/gpu/drm/i915/display/intel_dp.h
+index 04fae203b..0f143642c 100644
 --- a/drivers/gpu/drm/i915/display/intel_dp.h
 +++ b/drivers/gpu/drm/i915/display/intel_dp.h
-@@ -130,6 +130,7 @@
+@@ -130,6 +130,8 @@ bool intel_dp_joiner_needs_dsc(struct intel_display *display,
  bool intel_dp_has_joiner(struct intel_dp *intel_dp);
  bool intel_dp_needs_vsc_colorimetry(const struct intel_crtc_state *crtc_state,
  				    const struct drm_connector_state *conn_state);
++bool intel_display_pcon_board(struct intel_display *display);
 +bool intel_dp_pcon_dv_allowed(const struct intel_digital_port *dig_port);
  void intel_dp_set_infoframes(struct intel_encoder *encoder, bool enable,
  			     const struct intel_crtc_state *crtc_state,
  			     const struct drm_connector_state *conn_state);
+diff --git a/drivers/gpu/drm/i915/display/intel_hdmi.c b/drivers/gpu/drm/i915/display/intel_hdmi.c
+index 413103433..5b1bc5b88 100644
 --- a/drivers/gpu/drm/i915/display/intel_hdmi.c
 +++ b/drivers/gpu/drm/i915/display/intel_hdmi.c
-@@ -615,6 +615,71 @@
+@@ -621,6 +621,71 @@ static u32 hsw_infoframes_enabled(struct intel_encoder *encoder,
  	return val & mask;
  }
  
@@ -400,7 +457,7 @@ playback on LibreELEC-yblod 0.3.4-test1.
  static const u8 infoframe_type_to_idx[] = {
  	HDMI_PACKET_TYPE_GENERAL_CONTROL,
  	HDMI_PACKET_TYPE_GAMUT_METADATA,
-@@ -3869,6 +3934,11 @@
+@@ -3456,6 +3521,11 @@ void intel_infoframe_init(struct intel_digital_port *dig_port)
  			dig_port->read_infoframe = lspcon_read_infoframe;
  			dig_port->set_infoframes = lspcon_set_infoframes;
  			dig_port->infoframes_enabled = lspcon_infoframes_enabled;

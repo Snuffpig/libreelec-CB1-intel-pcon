@@ -5,22 +5,67 @@ This is a dedicated fork of [CroqueMr/libreelec-CB1](https://github.com/CroqueMr
 ## What this fork adds
 
 1. **Standard Dolby Vision over DP-to-HDMI PCON (`linux-9955-dp-pcon-dv.patch`, `linux-9984-dp-pcon-dv-bridge.patch`)**
-   Standard (TV-led) Dolby Vision tunneling over an onboard DP-to-HDMI protocol converter on Gen11+ Intel graphics, plus `verified_bridge` support in `drm_dvbridge_validate_link()`.
+   Standard (TV-led) Dolby Vision tunneling over an onboard DP-to-HDMI protocol converter on Gen11+ Intel graphics, plus `verified_bridge` support in `drm_dvbridge_validate_link()`. `linux-9955` also provides the single PCON board gate used by every patch below.
 2. **HBR Bitstream Audio and 7.1 LPCM (`linux-9956-pcon-hbr-audio.patch`)**
-   Fixes TrueHD 7.1 Atmos, DTS-HD MA, and multichannel LPCM playback across start, pause/resume, seek, stop/resume, HDR10 link retrains, and track switches on Intel Tiger Lake + Parade PS185 PCONs (including 500 ms bridge settle guard, explicit `ICT`/`EPT` reset on bridge resets for clean HBR re-entry, and automatic Gen12 `0x65f20` audio fault recovery).
+   Fixes TrueHD 7.1 Atmos, DTS-HD MA, and multichannel LPCM playback across start, pause/resume, seek, stop/resume, HDR10 link retrains, and track switches on Intel Tiger Lake + Parade PS185 PCONs (500 ms bridge settle guard, explicit `ICT`/`EPT` reset on bridge resets for clean HBR re-entry, and automatic recovery from the Gen12 `0x65f20` audio backend fault).
 3. **10-bit HDR10 Settle (`linux-9957-dp-pcon-hdr10-10bit-settle.patch`)**
-   Tracks PS185 10-bit mode entry (`pipe_bpp >= 30`) and waits out the 2000 ms settle window (or schedules a 2050 ms post-settle link retrain) so the converter does not drop the HDR10 DRM InfoFrame when switching from 8-bit SDR to 10-bit HDR10.
-4. **4K50/4K60 10-bit YCbCr 4:2:0 HDR10 (`linux-9958-dp-pcon-hdr10-420.patch`)**
-   Enables `ycbcr420_passthrough` and VSC SDP `colorimetry_support` on allowlisted PS185 PCONs and prefers 10-bit YCbCr 4:2:0 over 8-bit RGB when 4K50/4K60 HDR10 cannot fit in 10-bit RGB.
-5. **Read-Only Wire Telemetry (`CroqueMr/libreelec-CB1#340`, `CroqueMr/xbmc#117`)**
-   * `linux-9985-cb1-output-format-telemetry.patch`, `nvidia-open-kernel-modules-9012-cb1-output-format.patch`, `nvidia-pascal-modeset-9011-cb1-output-format.patch`: exposes read-only `CB1_OUTPUT_FORMAT` and `CB1_OUTPUT_BPC` connector properties.
+   Tracks PS185 10-bit mode entry (`pipe_bpp >= 30`) and waits out the 2000 ms settle window, or schedules a 2050 ms post-settle link retrain, so the converter does not drop the HDR10 DRM InfoFrame when the output jumps straight from 8-bit to 10-bit HDR10. With the defaults below this jump, and so the retrain, is rare.
+4. **10-bit YCbCr 4:2:0 at 4K50/4K60 for HDR and SDR (`linux-9958-dp-pcon-hdr10-420.patch`)**
+   Enables `ycbcr420_passthrough` and VSC SDP `colorimetry_support` on PS185 PCONs and prefers 10-bit YCbCr 4:2:0 over 8-bit RGB when 4K50/4K60 cannot fit in 10-bit RGB: for PQ (HDR10) and HLG, and by default also for plain SDR (`i915.pcon_sdr_420`), so a 4K60 GUI runs at 10/12 bpc.
+5. **HDR on/off without a modeset (`linux-9986-dp-pcon-hdr-fastset.patch`)**
+   When the output is already at 10 bpc or more, switching HDR10/HLG metadata on or off is applied as a fastset (the DIPs, VSC SDP and MSA are rewritten live). No TV resync and no audio teardown for the HDR switch itself (`i915.pcon_hdr_fastset`).
+6. **Read-Only Wire Telemetry (`CroqueMr/libreelec-CB1#340`, `CroqueMr/xbmc#117`)**
+   * `linux-9985-cb1-output-format-telemetry.patch`, `nvidia-open-kernel-modules-9012-cb1-output-format.patch`, `nvidia-pascal-modeset-9011-cb1-output-format.patch`: expose read-only `CB1_OUTPUT_FORMAT` and `CB1_OUTPUT_BPC` connector properties.
    * `kodi-9997-wire-output-telemetry-and-scantype.patch`: wires the kernel output telemetry properties and scan type into Kodi's PlayerProcessInfo / OSD.
-6. **Pending Upstream Kodi Fixes (`kodi-9998`, `kodi-9996`)**
+7. **Pending Upstream Kodi Fixes (`kodi-9998`, `kodi-9996`)**
    * `kodi-9998-fix-swig-action-richcompare.patch` ([`xbmc/xbmc#30906`](https://github.com/xbmc/xbmc/pull/30906), the Piers backport of [`xbmc/xbmc#30822`](https://github.com/xbmc/xbmc/pull/30822)): fixes `xbmcgui.Action !=` comparisons under Kodi 22 SWIG `-builtin` (for example PM4K `OK` -> `Back` closing the OSD instead of stopping playback).
    * `kodi-9996-fix-audio-start-pts-interpolated.patch` ([`xbmc/xbmc#30850`](https://github.com/xbmc/xbmc/pull/30850)): preserves interpolated audio start PTS for `PLAYER_STARTED` on MPEG-TS streams (e.g. UK Freeview HD `aac_latm`).
 
 ## Verified hardware and support policy
 
-* **Tested hardware:** Intel NUC 11 (`CM11EB*` (`CM11EBV58W` / non-vPro `CM11EB*`), Tiger Lake i5-1145G7) with onboard Parade PS185 DP-to-HDMI PCON feeding a Sony Bravia 7 (eARC to Samsung Q990F).
-* **Other Intel Gen11+ PCON boards:** `linux-9955` defaults `i915.dv_pcon=-1` (verified boards only). Other Intel Gen11+ / HDA DP-to-HDMI PCON boards can enable the full PCON stack (DV, HDR10 settle, 4K60 4:2:0 HDR10, and HBR/LPCM audio) with a single kernel parameter: `i915.dv_pcon=1` (`-1` = `CM11EB*` auto [default], `0` = off).
+* **Tested hardware:** Intel NUC 11 (`CM11EB*`: `CM11EBV58W` / non-vPro `CM11EB*`, Tiger Lake i5-1145G7) with onboard Parade PS185 DP-to-HDMI PCON feeding a Sony Bravia 7, eARC to a Samsung Q990F soundbar.
+* **Other Intel Gen11+ PCON boards:** `i915.dv_pcon=-1` (default) enables the PCON stack on verified boards only. Other Intel Gen11+ / HDA DP-to-HDMI PCON boards can enable all of it (DV, HDR10 settle, 4:2:0, HDR fastset, HBR/LPCM audio) with `i915.dv_pcon=1`; `0` turns it all off. Note: the PS185's DPCD branch OUI reads all zeros, so boards are identified by DMI, not by the converter.
 * **Maintenance:** Builds are compiled locally and published on a best-effort basis when upgrading personal hardware. GitHub Issues are open for PCON / `i915.dv_pcon` hardware and audio reports (please report general CB1 issues upstream at `CroqueMr/libreelec-CB1`).
+
+## Kernel parameters
+
+All are boot parameters (add them to the `APPEND` line in `/flash/syslinux.cfg` and the `linux` line in `/flash/EFI/BOOT/grub.cfg`). The defaults are the recommended, tested setup, so none of them need setting on a verified board.
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `i915.dv_pcon` | `-1` | `-1` = PCON stack on allowlisted boards (`CM11EB*`), `1` = on for any Gen11+ PCON board, `0` = off (video **and** audio fixups). |
+| `i915.pcon_sdr_420` | `1` | At 4K50/60, send SDR as 10-bit YCbCr 4:2:0 instead of 8-bit RGB (10-bit RGB does not fit HDMI 2.0). Keeps the GUI at 10+ bpc so HDR10 starts need no retrain. `0` restores 8-bit RGB SDR. Never applies to Dolby Vision or LLDV. |
+| `i915.pcon_hdr_fastset` | `1` | Switch HDR10/HLG on or off without a full modeset when the output is already at 10+ bpc with an unchanged format. `0` restores the full modeset. Never applies to Dolby Vision or LLDV. |
+| `i915.pcon_hdr_latch` | `1` | After a direct 8 -> 10-bit HDR10 entry, retrain the link once the 2 s PS185 settle window has passed (a full modeset). `0` disables it (the TV may then stay in SDR). |
+| `i915.pcon_audio_recovery` | `1` | On a latched Gen12 audio backend fault (`0x65f20` bit 5), power-cycle the display (a visible blank and TV resync). `0` only logs the fault. |
+
+Boot check: `dmesg | grep "PCON audio fixups enabled"` confirms the HDA side is active.
+
+## How playback works with the defaults
+
+* **GUI:** a 4K60 GUI runs as 10/12-bit YCbCr 4:2:0 (check with `modetest -c`: `CB1_OUTPUT_FORMAT` 4 = 4:2:0, `CB1_OUTPUT_BPC`). A 1080p GUI runs as 10/12-bit RGB and also works.
+* **Starting an HDR10 film:** one modeset for the refresh/resolution change (one TV resync). HDR10 is either part of that modeset or switched on afterwards as a fastset (`PS185 PCON: HDR metadata enabled as a fastset (no modeset)` in `dmesg`). No retrain, and the HBR audio bitstream is not interrupted by the HDR switch.
+* **Stopping:** HDR is switched off as a fastset, then one modeset back to the GUI mode.
+* **Dolby Vision:** unchanged (its own path; never uses the fastset or SDR 4:2:0).
+
+## What we learned (troubleshooting notes)
+
+These come from a long debugging session on a NUC 11 + PS185 + Bravia 7 + Q990F (eARC). They may help with other TVs and soundbars too.
+
+* **Every full modeset is a TV resync, and eARC receivers dislike bursts of them.** Before `linux-9986` and the 4:2:0 GUI, every HDR10 start was two full modesets about 1-2.5 s apart (mode change, then either Kodi's separate HDR-enable commit or the `linux-9957` retrain), each tearing down display audio and restarting the HBR bitstream. After a session of those the Bravia -> Q990F link could drop to **legacy ARC** or wedge the soundbar's DTS decoder. An Amlogic player on the same TV never triggered it.
+* **Kodi changes resolution and HDR in separate commits** when the resolution changes (e.g. a 1080p GUI to a 4K24 film). With HDR as a full modeset, that second modeset landed while the HBR stream was still starting and could latch the Gen12 audio fault. The HDR fastset removes that window.
+* **Spotting legacy-ARC fallback:** the TV shows DTS-HD / DTS:X / TrueHD, but the soundbar is silent, while Dolby Digital Plus still plays. **TrueHD silent too = the link fell back to legacy ARC.** The soundbar may still report `E_ARC`. Fix: power the TV and soundbar off and on **together** (a shared switch works well). Turning eARC off on the TV gives sound in the meantime.
+* **Spotting a wedged soundbar DTS decoder:** TrueHD plays but DTS-HD stays silent, while the PCON is still sending DTS-HD (the TV shows it). Starting other content and coming back usually clears it; otherwise power-cycle the soundbar.
+* **The Gen12 audio fault (`0x65f20` bit 5)** shows in `dmesg` as `Gen12 display audio fault latched`. Once latched, the audio backend outputs nothing until **every** display pipe is switched off: resetting only display audio and the HDA controller, or retraining the active pipe, was tested and does not clear it. So the recovery power-cycles the display (one blank/resync). The first start after a recovery may be silent; the next one plays normally. With the defaults it is rare and was only seen on the HBR -> PCM switch at stop.
+* **Why the GUI bit depth matters:** the PS185 drops the HDR10 InfoFrame if HDR arrives within ~2 s of the output first going 10-bit; the retrain works around that but is itself a full modeset. A 10+ bpc GUI avoids the 8 -> 10-bit jump entirely, which is also what makes the HDR fastset possible. Re-sending the HDR InfoFrame without a modeset straight after an 8 -> 10-bit jump does **not** work (the TV stays SDR).
+* **Useful checks:**
+  * `dmesg | grep -E "PS185|audio fault|resync"` shows settle windows, retrains, fastsets and audio faults.
+  * The Kodi log (`/storage/.kodi/temp/kodi.log`) shows `OnLostDisplay`, passthrough sink opens (`AES0=0x06` = bitstream, `0x04` = PCM) and `DVBridge signal ... hdr_value`.
+  * Detailed tracing: `echo 0x4 > /sys/module/drm/parameters/debug` plus dynamic debug for `snd_hda_codec_hdmi` / `snd_hda_codec_intelhdmi` (add `log_buf_len=16M` to the boot line first).
+
+## Known limitations
+
+* A Gen12 audio fault can still occasionally latch on the HBR -> PCM switch at stop; recovery costs one resync on the GUI and possibly one silent start.
+* Some soundbars' DTS-HD decoders can lose lock after a seek inside a DTS-HD stream; changing content usually recovers it. Kodi's *Keep audio device alive* setting may help but is untested.
+* 4K50/60 SDR uses YCbCr 4:2:0 (halved chroma resolution); this was indistinguishable on the test TV, but set `i915.pcon_sdr_420=0` if fine coloured text looks soft on yours (HDR10 starts from a 4K60 GUI then need the retrain again; a 1080p GUI avoids that).
+* 4K50 <-> 4K59.94/60 refresh changes are always a full modeset.
