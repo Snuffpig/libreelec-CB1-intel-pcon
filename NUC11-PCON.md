@@ -77,3 +77,9 @@ These come from a long debugging session on a NUC 11 + PS185 + Bravia 7 + Q990F 
   * **Not affected:** film modes (4K 23.976-30 and all 1080p/720p) still go out as full-colour RGB at 10/12-bit; 4K50/60 HDR10/HLG was already 10/12-bit 4:2:0; Dolby Vision uses its own path.
   * If your TV does show soft coloured text in the GUI and that bothers you more than the extra resync, set `i915.pcon_sdr_420=0` (HDR10 starts from a 4K60 GUI then need the retrain again; a 1080p GUI avoids that).
 * 4K50 <-> 4K59.94/60 refresh changes are always a full modeset.
+
+## CB1 NScale attribution and licensing
+
+**Developed by CroqueMr** (Copyright © 2026 CroqueMr).
+
+The prebuilt `R1.3.0-pcon` distribution images (`.tar` and `.img.gz`) bundle the unmodified **CB1 NScale** and **CB1 NScale Fast** runtime files under `/usr/share/cb1/external-upscalers/` (including `LICENSE`, `NOTICE.md`, and `PORTING.md`) extracted from the official `CroqueMr/libreelec-CB1` `R1.3.0` release. These model files are licensed under [CC BY-ND 4.0](https://creativecommons.org/licenses/by-nd/4.0/) with the additional technical porting permission in `PORTING.md`, and are kept outside this Git repository.
