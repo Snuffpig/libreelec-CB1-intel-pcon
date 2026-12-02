@@ -12,8 +12,8 @@ This is a dedicated fork of [CroqueMr/libreelec-CB1](https://github.com/CroqueMr
    Tracks PS185 10-bit mode entry (`pipe_bpp >= 30`) and waits out the 2000 ms settle window, or schedules a 2050 ms post-settle link retrain, so the converter does not drop the HDR10 DRM InfoFrame when the output jumps straight from 8-bit to 10-bit HDR10. With the defaults below this jump, and so the retrain, is rare.
 4. **10/12-bit YCbCr 4:2:0 at 4K50/4K60 for HDR and SDR (`linux-9958-dp-pcon-hdr10-420.patch`)**
    Enables `ycbcr420_passthrough` and VSC SDP `colorimetry_support` on PS185 PCONs and prefers 10/12-bit YCbCr 4:2:0 (the deepest the TV's EDID allows; 12-bit on the Bravia 7) over 8-bit RGB when 4K50/4K60 cannot fit in 10-bit RGB: for PQ (HDR10) and HLG, and by default also for plain SDR (`i915.pcon_sdr_420`), so a 4K60 GUI runs at 10/12 bpc.
-5. **HDR on/off without a modeset (`linux-9986-dp-pcon-hdr-fastset.patch`)**
-   When the output is already at 10 bpc or more, switching HDR10/HLG metadata on or off is applied as a fastset (the DIPs, VSC SDP and MSA are rewritten live). No TV resync and no audio teardown for the HDR switch itself (`i915.pcon_hdr_fastset`).
+5. **HDR fastset without unnecessary modesets (`linux-9986-dp-pcon-hdr-fastset.patch`)**
+   When the output is already at 10 bpc or more, switching HDR10/HLG metadata off (`HDR10 -> SDR`, GMP `1 -> 0`) and live HDR metadata updates (`1 -> 1`) are applied as a fastset (the DIPs, VSC SDP and MSA are rewritten live, with no TV resync or audio teardown). Enabling HDR10/HLG from SDR (GMP `0 -> 1`) takes a single full modeset so the PS185 reliably latches HDR10 on both RGB and 4:2:0 (with no 2 s retrain when already settled at 10+ bpc) (`i915.pcon_hdr_fastset`).
 6. **Read-Only Wire Telemetry (`CroqueMr/libreelec-CB1#340`, `CroqueMr/xbmc#117`)**
    * `linux-9985-cb1-output-format-telemetry.patch`, `nvidia-open-kernel-modules-9012-cb1-output-format.patch`, `nvidia-pascal-modeset-9011-cb1-output-format.patch`: expose read-only `CB1_OUTPUT_FORMAT` and `CB1_OUTPUT_BPC` connector properties.
    * `kodi-9997-wire-output-telemetry-and-scantype.patch`: wires the kernel output telemetry properties and scan type into Kodi's PlayerProcessInfo / OSD.
@@ -37,7 +37,7 @@ All are boot parameters (add them to the `APPEND` line in `/flash/syslinux.cfg` 
 |---|---|---|
 | `i915.dv_pcon` | `-1` | `-1` = PCON stack on allowlisted boards (`CM11EB*`), `1` = on for any Gen11+ PCON board, `0` = off (video **and** audio fixups). |
 | `i915.pcon_sdr_420` | `1` | At 4K50/60, send SDR as 10/12-bit YCbCr 4:2:0 instead of 8-bit RGB (10-bit RGB does not fit HDMI 2.0). Keeps the GUI at 10+ bpc so HDR10 starts need no retrain. `0` restores 8-bit RGB SDR. Never applies to Dolby Vision or LLDV. |
-| `i915.pcon_hdr_fastset` | `1` | Switch HDR10/HLG on or off without a full modeset when the output is already at 10+ bpc with an unchanged format. `0` restores the full modeset. Never applies to Dolby Vision or LLDV. |
+| `i915.pcon_hdr_fastset` | `1` | Switch HDR10/HLG off (`1 -> 0`) and update live HDR metadata (`1 -> 1`) as a fastset when the output is already at 10+ bpc with an unchanged format; `SDR -> HDR10` (`0 -> 1`) takes a single full modeset so the PS185 latches HDR10. `0` restores full modesets everywhere. Never applies to Dolby Vision or LLDV. |
 | `i915.pcon_hdr_latch` | `1` | After a direct 8 -> 10-bit HDR10 entry, retrain the link once the 2 s PS185 settle window has passed (a full modeset). `0` disables it (the TV may then stay in SDR). |
 | `i915.pcon_audio_recovery` | `1` | On a latched Gen12 audio backend fault (`0x65f20` bit 5), power-cycle the display (a visible blank and TV resync). `0` only logs the fault. |
 

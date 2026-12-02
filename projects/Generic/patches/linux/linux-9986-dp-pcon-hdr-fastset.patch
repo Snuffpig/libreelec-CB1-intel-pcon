@@ -25,7 +25,7 @@ diff --git a/drivers/gpu/drm/i915/display/intel_display.c b/drivers/gpu/drm/i915
 index 42072f557..dd104cb76 100644
 --- a/drivers/gpu/drm/i915/display/intel_display.c
 +++ b/drivers/gpu/drm/i915/display/intel_display.c
-@@ -4491,6 +4491,36 @@ static bool intel_dv_lab_active(const struct intel_crtc_state *state)
+@@ -4491,6 +4491,45 @@ static bool intel_dv_lab_active(const struct intel_crtc_state *state)
  		state->infoframes.hdmi.vendor.hdmi.dolby_vision;
  }
  
@@ -42,7 +42,14 @@ index 42072f557..dd104cb76 100644
 +{
 +	struct intel_display *display = to_intel_display(new_crtc_state);
 +	u32 vendor = intel_hdmi_infoframe_enable(HDMI_INFOFRAME_TYPE_VENDOR);
++	u32 gmp = intel_hdmi_infoframe_enable(HDMI_PACKET_TYPE_GAMUT_METADATA);
 +
++	/*
++	 * Enabling the GMP DIP (HDR10 DRM InfoFrame) from off (0 -> 1) does
++	 * not make the PS185 latch HDR10 without a modeset (on both RGB and
++	 * 4:2:0). Disabling HDR10 (1 -> 0) and live metadata updates (1 -> 1)
++	 * still fastset cleanly.
++	 */
 +	return display->params.pcon_hdr_fastset &&
 +		intel_display_pcon_board(display) &&
 +		old_crtc_state->hw.active && new_crtc_state->hw.active &&
@@ -53,6 +60,8 @@ index 42072f557..dd104cb76 100644
 +		old_crtc_state->pipe_bpp >= 30 &&
 +		old_crtc_state->pipe_bpp == new_crtc_state->pipe_bpp &&
 +		old_crtc_state->output_format == new_crtc_state->output_format &&
++		!(!(old_crtc_state->infoframes.enable & gmp) &&
++		  (new_crtc_state->infoframes.enable & gmp)) &&
 +		!((old_crtc_state->infoframes.enable |
 +		   new_crtc_state->infoframes.enable) & vendor) &&
 +		!intel_dv_lab_active(old_crtc_state) &&
