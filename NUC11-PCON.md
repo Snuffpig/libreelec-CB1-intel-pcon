@@ -19,7 +19,7 @@ This is a dedicated fork of [CroqueMr/libreelec-CB1](https://github.com/CroqueMr
    * `kodi-9997-wire-output-telemetry-and-scantype.patch`: wires the kernel output telemetry properties and scan type into Kodi's PlayerProcessInfo / OSD.
 7. **Pending Upstream Kodi Fixes (`kodi-9998`, `kodi-9996`)**
    * `kodi-9998-fix-swig-action-richcompare.patch` ([`xbmc/xbmc#30906`](https://github.com/xbmc/xbmc/pull/30906), the Piers backport of [`xbmc/xbmc#30822`](https://github.com/xbmc/xbmc/pull/30822)): fixes `xbmcgui.Action !=` comparisons under Kodi 22 SWIG `-builtin` (for example PM4K `OK` -> `Back` closing the OSD instead of stopping playback).
-   * `kodi-9996-fix-audio-start-pts-interpolated.patch` ([`xbmc/xbmc#30850`](https://github.com/xbmc/xbmc/pull/30850)): preserves interpolated audio start PTS for `PLAYER_STARTED` on MPEG-TS streams (e.g. UK Freeview HD `aac_latm`).
+   * `kodi-9996-fix-audio-start-pts-interpolated.patch` ([`xbmc/xbmc#31007`](https://github.com/xbmc/xbmc/pull/31007), the Piers backport of [`xbmc/xbmc#30850`](https://github.com/xbmc/xbmc/pull/30850), merged to master on 2026-12-02): preserves interpolated audio start PTS for `PLAYER_STARTED` on MPEG-TS streams (e.g. UK Freeview HD `aac_latm`).
 
 ## Verified hardware and support policy
 
