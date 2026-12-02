@@ -28,6 +28,8 @@ if [ "${PROJECT}" = "Generic" ] && [ "${TARGET_ARCH}" = "x86_64" ] && [ "${DISPL
   PKG_SKIP_PATCHES="yes"
   PKG_DEPENDS_UNPACK+=" cb1-engine"
 
+  # Drop kodi-9998 once CB1_KODI_SOURCE_COMMIT contains xbmc/xbmc#30906, and
+  # kodi-9996 once it contains xbmc/xbmc#31007 (Piers backports; see NUC11-PCON.md).
   post_unpack() {
     patch -d "${PKG_BUILD}" -p1 < "${PROJECT_DIR}/${PROJECT}/patches/kodi/kodi-9998-fix-swig-action-richcompare.patch"
     patch -d "${PKG_BUILD}" -p1 < "${PROJECT_DIR}/${PROJECT}/patches/kodi/kodi-9997-wire-output-telemetry-and-scantype.patch"
