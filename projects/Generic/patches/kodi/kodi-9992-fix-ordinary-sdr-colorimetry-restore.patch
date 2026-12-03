@@ -1,0 +1,31 @@
+From: Snuffpig <181518943+Snuffpig@users.noreply.github.com>
+Subject: [PATCH] WinSystemGbm: preserve nativeSDRShader on ordinary SDR restore
+
+When switching back from DV or HDR10 to ordinary SDR playback,
+PrepareOrdinaryDVOutput() called SetColorimetry(picture) with the
+default nativeSDRShader=false, clearing m_nativeSDRVideo and dropping
+SDR gamut telemetry (DV.SDROutputGamut / DV.SignalIntent) as well as
+the native SDR BT.709/BT.2020 shader colorimetry path.
+
+--- a/xbmc/windowing/gbm/WinSystemGbmGLESContext.cpp
++++ b/xbmc/windowing/gbm/WinSystemGbmGLESContext.cpp
+@@ -3702,7 +3702,7 @@
+     SetGuiCompositing(0);
+     CServiceBroker::GetGUI()->GetWindowManager().MarkDirty();
+   }
+-  SetColorimetry(picture);
++  SetColorimetry(picture, picture != nullptr);
+   const bool hdr = SetHDR(picture);
+   SetGuiCompositing(hdr && picture ? picture->color_transfer : 0);
+   m_dvOrdinaryFrame = true;
+--- a/xbmc/windowing/gbm/WinSystemGbmGLContext.cpp
++++ b/xbmc/windowing/gbm/WinSystemGbmGLContext.cpp
+@@ -3708,7 +3708,7 @@
+     SetGuiCompositing(0);
+     CServiceBroker::GetGUI()->GetWindowManager().MarkDirty();
+   }
+-  SetColorimetry(picture);
++  SetColorimetry(picture, picture != nullptr);
+   const bool hdr = SetHDR(picture);
+   SetGuiCompositing(hdr && picture ? picture->color_transfer : 0);
+   m_dvOrdinaryFrame = true;
