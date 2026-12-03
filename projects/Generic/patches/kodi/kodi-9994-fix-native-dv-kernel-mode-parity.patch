@@ -1,0 +1,169 @@
+From: Snuffpig <snuffpig@users.noreply.github.com>
+Subject: [PATCH] WinSystemGbm: match kernel 1080p/2160p mode rule for Native DV
+
+drm_dvbridge_validate_link() restricts Standard (TV-Led) Dolby Vision on
+Backend::KERNEL to progressive 1920x1080 and 3840x2160 modes. Kodi's
+SupportsNativeDVOutput() previously delegated to SupportsDVOutputMode() /
+DVOutputTimingRate(), which also accepts 1280x720, causing Quick Switch
+to offer Dolby Vision on 720p modes and submit atomic commits that the
+kernel rejects with -EINVAL.
+
+1. Keep DVOutputTimingRate() and SupportsDVOutputMode() unchanged (so 720p
+   HDR10 conversion continues to work) and enforce the 1080p/2160p check
+   in SupportsNativeDVOutput() for Backend::KERNEL.
+2. Refresh m_dvCapabilities.nativeDV when the active mode changes (even
+   when CModeChangeHold defers the initial modeset) and use current-mode
+   caps.nativeDV (allowModeSwitch=false) for in-playback Quick Switch menus.
+
+---
+diff --git a/xbmc/settings/SettingConditions.cpp b/xbmc/settings/SettingConditions.cpp
+index 34d1054..783680d 100644
+--- a/xbmc/settings/SettingConditions.cpp
++++ b/xbmc/settings/SettingConditions.cpp
+@@ -564,24 +564,28 @@ void CSettingConditions::DVOutputOptions(const std::shared_ptr<const CSetting>&
+   caps.playerLed = available.playerLed;
+   caps.lldvUnavailableLabel = available.lldvUnavailableLabel;
+   double lldvUnsupportedRate = 0.0;
+-  if (window && menu && inPlayback)
++  if (window && inPlayback && (menu || hdr10Menu || hlgMenu || sdrMenu))
+   {
+-    const auto lldv = window->GetDVOutputCapabilities(nullptr, false);
+-    caps.playerLed = lldv.playerLed;
+-    caps.lldvUnavailableLabel = lldv.lldvUnavailableLabel;
+-    const double fps = CServiceBroker::GetDataCacheCore().GetVideoFps();
+-    if (DVBRIDGE::LldvFrameRateTooHigh(fps) &&
+-        (available.playerLed || available.lldvUnavailableLabel == DVBRIDGE::LLDV_CHOOSE_FORMAT_LABEL))
++    const auto current = window->GetDVOutputCapabilities(nullptr, false);
++    caps.nativeDV = current.nativeDV;
++    if (menu)
+     {
+-      caps.playerLed = false;
+-      caps.lldvUnavailableLabel = 41504;
+-      lldvUnsupportedRate = fps;
+-    }
+-    else if ((caps.playerLed || caps.lldvUnavailableLabel == DVBRIDGE::LLDV_CHOOSE_FORMAT_LABEL) &&
+-             !window->LldvSupportsPlaybackTiming(fps, true))
+-    {
+-      caps.playerLed = false;
+-      caps.lldvUnavailableLabel = 41212;
++      caps.playerLed = current.playerLed;
++      caps.lldvUnavailableLabel = current.lldvUnavailableLabel;
++      const double fps = CServiceBroker::GetDataCacheCore().GetVideoFps();
++      if (DVBRIDGE::LldvFrameRateTooHigh(fps) &&
++          (available.playerLed || available.lldvUnavailableLabel == DVBRIDGE::LLDV_CHOOSE_FORMAT_LABEL))
++      {
++        caps.playerLed = false;
++        caps.lldvUnavailableLabel = 41504;
++        lldvUnsupportedRate = fps;
++      }
++      else if ((caps.playerLed || caps.lldvUnavailableLabel == DVBRIDGE::LLDV_CHOOSE_FORMAT_LABEL) &&
++               !window->LldvSupportsPlaybackTiming(fps, true))
++      {
++        caps.playerLed = false;
++        caps.lldvUnavailableLabel = 41212;
++      }
+     }
+   }
+   if (caps.isDV && preferences.output==DVBRIDGE::OutputMode::Disabled)
+diff --git a/xbmc/windowing/gbm/WinSystemGbm.cpp b/xbmc/windowing/gbm/WinSystemGbm.cpp
+index 0c938bf..7340fd8 100644
+--- a/xbmc/windowing/gbm/WinSystemGbm.cpp
++++ b/xbmc/windowing/gbm/WinSystemGbm.cpp
+@@ -1188,6 +1188,14 @@ double DVOutputTimingRate(const drmModeModeInfo* mode)
+                           : 0.0;
+   return CResolutionUtils::IsCB1RefreshRate(rate) ? rate : 0.0;
+ }
++
++bool IsKernelNativeDVMode(const drmModeModeInfo* mode)
++{
++  return mode &&
++         ((mode->hdisplay == 1920 && mode->vdisplay == 1080) ||
++          (mode->hdisplay == 3840 && mode->vdisplay == 2160)) &&
++         DVOutputTimingRate(mode) > 0.0;
++}
+ } // namespace
+ 
+ bool CWinSystemGbm::SupportsDVOutputMode(bool requireCurrentMode) const
+@@ -1225,11 +1233,23 @@ bool CWinSystemGbm::SupportsNativeDVOutput(bool requireCurrentMode) const
+       !std::dynamic_pointer_cast<CDRMAtomic>(m_DRM))
+     return false;
+   auto* connector = m_DRM->GetConnector();
+-  if (!connector || !connector->IsConnected() || !SupportsDVOutputMode(requireCurrentMode))
++  if (!connector || !connector->IsConnected())
+     return false;
+   const auto backend = CDVBridgeState::GetBackend(*connector);
+-  return backend == CDVBridgeState::Backend::KERNEL ||
+-      (backend == CDVBridgeState::Backend::NVIDIA && m_info->SupportsRGBQuantizationSelection());
++  if (backend == CDVBridgeState::Backend::KERNEL)
++  {
++    if (IsKernelNativeDVMode(m_DRM->GetSelectedMode()))
++      return true;
++    if (requireCurrentMode)
++      return false;
++    for (int i = 0; i < connector->GetModesCount(); ++i)
++      if (IsKernelNativeDVMode(connector->GetModeForIndex(i)))
++        return true;
++    return false;
++  }
++  return backend == CDVBridgeState::Backend::NVIDIA &&
++         SupportsDVOutputMode(requireCurrentMode) &&
++         m_info->SupportsRGBQuantizationSelection();
+ }
+ 
+ bool CWinSystemGbm::CompleteDVBridgePage(int timeoutMs)
+diff --git a/xbmc/windowing/gbm/WinSystemGbmGLContext.cpp b/xbmc/windowing/gbm/WinSystemGbmGLContext.cpp
+index f218f89..7e2cc10 100644
+--- a/xbmc/windowing/gbm/WinSystemGbmGLContext.cpp
++++ b/xbmc/windowing/gbm/WinSystemGbmGLContext.cpp
+@@ -454,6 +454,11 @@ void CWinSystemGbmGLContext::PresentRender(bool rendered, bool videoLayer)
+   PresentFrame(rendered, videoLayer);
+ #ifdef HAVE_DVBRIDGE
+   RefreshHDR10LinkDepth();
++  if (const bool nativeDV = SupportsNativeDVOutput(); nativeDV != m_dvCapabilities.nativeDV)
++  {
++    std::lock_guard lock(m_dvCapabilityMutex);
++    m_dvCapabilities.nativeDV = nativeDV;
++  }
+   if (m_lldvEdidRefresh.IsTimePast())
+   {
+     const bool startupEdid = PendingDVStartupEdid();
+@@ -3309,6 +3314,11 @@ bool CWinSystemGbmGLContext::SetVideoOutput(const VideoPicture* picture)
+   const auto preferences = DVBRIDGE::FrameOutputSettings();
+   if (!RecoverDVActivation()) return false;
+   ResetDVActivation(picture);
++  if (const bool nativeDV = SupportsNativeDVOutput(); nativeDV != m_dvCapabilities.nativeDV)
++  {
++    std::lock_guard lock(m_dvCapabilityMutex);
++    m_dvCapabilities.nativeDV = nativeDV;
++  }
+   const auto capabilities = GetDVOutputCapabilities(picture);
+   if (picture && ((capabilities.isDV && preferences.output != DVBRIDGE::OutputMode::Disabled &&
+       (!capabilities.processingKnown || (picture->strDVELType == "FEL" && !picture->doviEnhancement))) ||
+diff --git a/xbmc/windowing/gbm/WinSystemGbmGLESContext.cpp b/xbmc/windowing/gbm/WinSystemGbmGLESContext.cpp
+index f0f9682..48fedec 100644
+--- a/xbmc/windowing/gbm/WinSystemGbmGLESContext.cpp
++++ b/xbmc/windowing/gbm/WinSystemGbmGLESContext.cpp
+@@ -479,6 +479,11 @@ void CWinSystemGbmGLESContext::PresentRender(bool rendered, bool videoLayer)
+   PresentFrame(rendered, videoLayer);
+ #ifdef HAVE_DVBRIDGE
+   RefreshHDR10LinkDepth();
++  if (const bool nativeDV = SupportsNativeDVOutput(); nativeDV != m_dvCapabilities.nativeDV)
++  {
++    std::lock_guard lock(m_dvCapabilityMutex);
++    m_dvCapabilities.nativeDV = nativeDV;
++  }
+   if (m_lldvEdidRefresh.IsTimePast())
+   {
+     const bool startupEdid = PendingDVStartupEdid();
+@@ -4634,6 +4639,11 @@ bool CWinSystemGbmGLESContext::SetVideoOutput(const VideoPicture* picture)
+   const auto preferences = DVBRIDGE::FrameOutputSettings();
+   if (!RecoverDVActivation()) return false;
+   ResetDVActivation(picture);
++  if (const bool nativeDV = SupportsNativeDVOutput(); nativeDV != m_dvCapabilities.nativeDV)
++  {
++    std::lock_guard lock(m_dvCapabilityMutex);
++    m_dvCapabilities.nativeDV = nativeDV;
++  }
+   const auto capabilities = GetDVOutputCapabilities(picture);
+   if (picture && ((capabilities.isDV && preferences.output != DVBRIDGE::OutputMode::Disabled &&
+       (!capabilities.processingKnown || (picture->strDVELType == "FEL" && !picture->doviEnhancement))) ||

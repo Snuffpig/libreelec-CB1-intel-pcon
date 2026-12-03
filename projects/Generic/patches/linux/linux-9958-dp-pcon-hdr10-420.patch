@@ -1,0 +1,168 @@
+From: Snuffpig <181518943+Snuffpig@users.noreply.github.com>
+Subject: [PATCH] drm/i915/dp: Prefer 10-bit YCbCr 4:2:0 for HDR when 4K60 RGB drops to 8 bpc
+
+When PQ (HDR10) or HLG metadata and max_bpc >= 10 are requested on a mode
+supporting YCbCr 4:2:0 (drm_mode_is_420_also, e.g. 4K50/4K60) and RGB falls
+back below 10 bpc (pipe_bpp < 30), restore baseline pipe_bpp and try
+INTEL_OUTPUT_FORMAT_YCBCR420 so capable DP/PCON sinks deliver 10-bit
+4:2:0 HDR instead of 8-bit RGB HDR. SDR-EOTF or malformed metadata blobs
+keep the stock path.
+
+i915.pcon_sdr_420 (default on; 0 restores 8-bit RGB) applies the same
+preference to plain SDR (no HDR blob, never Dolby Vision or LLDV), so a
+4K50/60 SDR mode (e.g. a 4K60 GUI) stays 10-bit and a following HDR10 start
+needs no PS185 re-latch retrain and can switch HDR as a fastset
+(linux-9986). Verified on CM11EBV58W + Sony Bravia 7: the 4:2:0 GUI looks
+correct.
+
+Also enable ycbcr420_passthrough and VSC SDP colorimetry_support on
+allowlisted CM11EBV58W PS185 PCONs whose DP 1.2 DPCD (0x0083 / 0x2210)
+omits those capability bits despite supporting 4:2:0 VSC SDP
+passthrough and BT.2020 VSC colorimetry in hardware.
+
+diff --git a/drivers/gpu/drm/i915/display/intel_display_params.c b/drivers/gpu/drm/i915/display/intel_display_params.c
+index 442697724..809afa1f9 100644
+--- a/drivers/gpu/drm/i915/display/intel_display_params.c
++++ b/drivers/gpu/drm/i915/display/intel_display_params.c
+@@ -65,6 +65,11 @@ intel_display_param_named(pcon_hdr_latch, int, 0400,
+ 	"2 s settle window (full modeset) [default]. Rarely needed with "
+ 	"i915.pcon_sdr_420=1, which keeps 4K50/60 SDR at 10 bpc.");
+ 
++intel_display_param_named(pcon_sdr_420, bool, 0400,
++	"On onboard DP-to-HDMI PCON boards, also output plain SDR as 10-bit "
++	"YCbCr 4:2:0 when 10-bit RGB does not fit (4K50/60), instead of 8-bit "
++	"RGB (default: true).");
++
+ intel_display_param_named_unsafe(panel_use_ssc, int, 0400,
+ 	"Use Spread Spectrum Clock with panels [LVDS/eDP] "
+ 	"(default: auto from VBT)");
+diff --git a/drivers/gpu/drm/i915/display/intel_display_params.h b/drivers/gpu/drm/i915/display/intel_display_params.h
+index 584f94da5..48dc0a8fc 100644
+--- a/drivers/gpu/drm/i915/display/intel_display_params.h
++++ b/drivers/gpu/drm/i915/display/intel_display_params.h
+@@ -31,6 +31,7 @@ struct drm_printer;
+ 	param(int, dv_pcon, -1, 0400) \
+ 	param(int, pcon_audio_recovery, 1, 0400) \
+ 	param(int, pcon_hdr_latch, 1, 0400) \
++	param(bool, pcon_sdr_420, true, 0400) \
+ 	param(int, panel_use_ssc, -1, 0600) \
+ 	param(int, vbt_sdvo_panel_type, -1, 0400) \
+ 	param(int, enable_dc, -1, 0400) \
+diff --git a/drivers/gpu/drm/i915/display/intel_dp.c b/drivers/gpu/drm/i915/display/intel_dp.c
+index c571ae871..17a0496fe 100644
+--- a/drivers/gpu/drm/i915/display/intel_dp.c
++++ b/drivers/gpu/drm/i915/display/intel_dp.c
+@@ -3369,6 +3369,48 @@ intel_dp_compute_output_format(struct intel_encoder *encoder,
+ 					    respect_downstream_limits);
+ }
+ 
++static bool intel_dp_is_pcon(struct intel_dp *intel_dp);
++
++/*
++ * HDR metadata with a 10-bit transfer function: PQ (HDR10) or HLG. Both
++ * need 10 bpc, and at 4K50/60 10-bit RGB exceeds the HDMI 2.0 TMDS limit,
++ * so both prefer 10-bit 4:2:0. SDR or malformed blobs do not.
++ */
++static bool intel_dp_hdr_blob_10bit_eotf(const struct drm_connector_state *conn_state)
++{
++	const struct drm_property_blob *blob = conn_state->hdr_output_metadata;
++	const struct hdr_output_metadata *hdr;
++
++	if (!blob || blob->length < sizeof(*hdr))
++		return false;
++	hdr = blob->data;
++	return hdr->hdmi_metadata_type1.eotf == HDMI_EOTF_SMPTE_ST2084 ||
++		hdr->hdmi_metadata_type1.eotf == HDMI_EOTF_BT_2100_HLG;
++}
++
++/*
++ * Prefer 10-bit 4:2:0 over 8-bit RGB: always for PQ/HLG, and with
++ * i915.pcon_sdr_420=1 also for plain SDR (no HDR blob), so a 4K50/60 SDR
++ * mode stays 10-bit and a following HDR10 start is not a fresh 10-bit entry
++ * for the PS185 (no re-latch retrain). Never for Dolby Vision or LLDV, which
++ * need the RGB tunnel.
++ */
++static bool intel_dp_pcon_prefer_420(struct intel_display *display,
++				     const struct drm_connector_state *conn_state)
++{
++	const struct intel_digital_connector_state *dig_state =
++		to_intel_digital_connector_state(conn_state);
++
++	if (intel_dp_hdr_blob_10bit_eotf(conn_state))
++		return true;
++
++	return display->params.pcon_sdr_420 &&
++		!conn_state->hdr_output_metadata &&
++		!dig_state->dv_lab_standard &&
++		!dig_state->lldv_format &&
++		!dig_state->dv_hdr10_deep_color;
++}
++
+ static int
+ intel_dp_compute_formats(struct intel_encoder *encoder,
+ 			 struct intel_crtc_state *crtc_state,
+@@ -3396,14 +3438,38 @@ intel_dp_compute_formats(struct intel_encoder *encoder,
+ 							     INTEL_OUTPUT_FORMAT_RGB);
+ 		}
+ 	} else {
++		int orig_pipe_bpp = crtc_state->pipe_bpp;
++
+ 		ret = intel_dp_compute_output_format(encoder, crtc_state, conn_state,
+ 						     respect_downstream_limits,
+ 						     INTEL_OUTPUT_FORMAT_RGB);
+ 
+-		if (ret && drm_mode_is_420_also(info, adjusted_mode))
++		if (!ret && crtc_state->pipe_bpp < 30 &&
++		    intel_dp_is_pcon(intel_dp) &&
++		    intel_dp_pcon_prefer_420(display, conn_state) &&
++		    conn_state->max_requested_bpc >= 10 &&
++		    drm_mode_is_420_also(info, adjusted_mode)) {
++			int ret_420;
++
++			crtc_state->pipe_bpp = orig_pipe_bpp;
++			ret_420 = intel_dp_compute_output_format(encoder, crtc_state, conn_state,
++							       respect_downstream_limits,
++							       INTEL_OUTPUT_FORMAT_YCBCR420);
++
++			if (ret_420 || crtc_state->pipe_bpp < 30) {
++				crtc_state->pipe_bpp = orig_pipe_bpp;
++				ret = intel_dp_compute_output_format(encoder, crtc_state, conn_state,
++								     respect_downstream_limits,
++								     INTEL_OUTPUT_FORMAT_RGB);
++			}
++		}
++
++		if (ret && drm_mode_is_420_also(info, adjusted_mode)) {
++			crtc_state->pipe_bpp = orig_pipe_bpp;
+ 			ret = intel_dp_compute_output_format(encoder, crtc_state, conn_state,
+ 							     respect_downstream_limits,
+ 							     INTEL_OUTPUT_FORMAT_YCBCR420);
++		}
+ 	}
+ 
+ 	return ret;
+@@ -6634,6 +6700,24 @@ intel_dp_update_420(struct intel_dp *intel_dp)
+ 	intel_dp->dfp.ycbcr420_passthrough =
+ 		drm_dp_downstream_420_passthrough(intel_dp->dpcd,
+ 						  intel_dp->downstream_ports);
++	if (!intel_dp->dfp.ycbcr420_passthrough && intel_dp_is_pcon(intel_dp)) {
++		intel_dp->dfp.ycbcr420_passthrough = true;
++		drm_dbg_kms(display->drm,
++			    "[CONNECTOR:%d:%s] Enabling YCbCr 4:2:0 passthrough for PS185 PCON\n",
++			    connector->base.base.id, connector->base.name);
++	}
++	/*
++	 * colorimetry_support is read from the DPRX caps in intel_dp_get_dpcd()
++	 * and intel_edp_init_dpcd(). On this port it is only re-read on detect
++	 * and on init/resume, and intel_dp_set_edid() (and so this function)
++	 * always follows, so the override is reapplied each time.
++	 */
++	if (!intel_dp->colorimetry_support && intel_dp_is_pcon(intel_dp)) {
++		intel_dp->colorimetry_support = true;
++		drm_dbg_kms(display->drm,
++			    "[CONNECTOR:%d:%s] Enabling VSC SDP colorimetry for PS185 PCON\n",
++			    connector->base.base.id, connector->base.name);
++	}
+ 	/* on-board LSPCON always assumed to support 4:4:4->4:2:0 conversion */
+ 	intel_dp->dfp.ycbcr_444_to_420 =
+ 		intel_lspcon_active(dp_to_dig_port(intel_dp)) ||
