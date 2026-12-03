@@ -1,0 +1,35 @@
+From: Snuffpig <181518943+Snuffpig@users.noreply.github.com>
+Subject: [PATCH] WinSystemGbm: preserve nativeSDRShader on ordinary SDR restore
+
+When switching back from DV or HDR10 to ordinary SDR playback,
+PrepareOrdinaryDVOutput() called SetColorimetry(picture) with the
+default nativeSDRShader=false, clearing m_nativeSDRVideo and dropping
+SDR gamut telemetry (DV.SDROutputGamut / DV.SignalIntent) as well as
+the native SDR BT.709/BT.2020 shader colorimetry path.
+
+diff --git a/xbmc/windowing/gbm/WinSystemGbmGLContext.cpp b/xbmc/windowing/gbm/WinSystemGbmGLContext.cpp
+index c1f1fd0..73aa54b 100644
+--- a/xbmc/windowing/gbm/WinSystemGbmGLContext.cpp
++++ b/xbmc/windowing/gbm/WinSystemGbmGLContext.cpp
+@@ -3736,7 +3736,7 @@ bool CWinSystemGbmGLContext::PrepareOrdinaryDVOutput(const VideoPicture* picture
+     SetGuiCompositing(0);
+     CServiceBroker::GetGUI()->GetWindowManager().MarkDirty();
+   }
+-  SetColorimetry(picture);
++  SetColorimetry(picture, picture != nullptr);
+   const bool hdr = SetHDR(picture);
+   SetGuiCompositing(hdr && picture ? picture->color_transfer : 0);
+   m_dvOrdinaryFrame = true;
+diff --git a/xbmc/windowing/gbm/WinSystemGbmGLESContext.cpp b/xbmc/windowing/gbm/WinSystemGbmGLESContext.cpp
+index 509e59b..45903a8 100644
+--- a/xbmc/windowing/gbm/WinSystemGbmGLESContext.cpp
++++ b/xbmc/windowing/gbm/WinSystemGbmGLESContext.cpp
+@@ -5087,7 +5087,7 @@ bool CWinSystemGbmGLESContext::PrepareOrdinaryDVOutput(const VideoPicture* pictu
+     SetGuiCompositing(0);
+     CServiceBroker::GetGUI()->GetWindowManager().MarkDirty();
+   }
+-  SetColorimetry(picture);
++  SetColorimetry(picture, picture != nullptr);
+   m_dvOrdinaryHDR = SetHDR(picture);
+   SetGuiCompositing(m_dvOrdinaryHDR && picture ? picture->color_transfer : 0);
+   m_dvOrdinaryFrame = true;
