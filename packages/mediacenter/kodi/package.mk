@@ -534,3 +534,17 @@ post_install() {
   enable_service kodi-waitonnetwork.service
   enable_service kodi.service
 }
+
+  # Drop kodi-9998 once CB1_KODI_SOURCE_COMMIT contains xbmc/xbmc#30906,
+  # kodi-9996 once it contains xbmc/xbmc#31007, kodi-9995 once it contains
+  # CroqueMr/xbmc#157, kodi-9994 once it contains CroqueMr/xbmc#167, and
+  # kodi-9993 once it contains CroqueMr/xbmc#168 (see NUC11-PCON.md).
+  post_unpack() {
+    patch -d "${PKG_BUILD}" -p1 < "${PROJECT_DIR}/${PROJECT}/patches/kodi/kodi-9998-fix-swig-action-richcompare.patch"
+    patch -d "${PKG_BUILD}" -p1 < "${PROJECT_DIR}/${PROJECT}/patches/kodi/kodi-9997-wire-output-telemetry-and-scantype.patch"
+    patch -d "${PKG_BUILD}" -p1 < "${PROJECT_DIR}/${PROJECT}/patches/kodi/kodi-9996-fix-audio-start-pts-interpolated.patch"
+    patch -d "${PKG_BUILD}" -p1 < "${PROJECT_DIR}/${PROJECT}/patches/kodi/kodi-9995-fix-hdr10-basic-async-overlay-refresh.patch"
+    patch -d "${PKG_BUILD}" -p1 < "${PROJECT_DIR}/${PROJECT}/patches/kodi/kodi-9994-fix-native-dv-kernel-mode-parity.patch"
+    patch -d "${PKG_BUILD}" -p1 < "${PROJECT_DIR}/${PROJECT}/patches/kodi/kodi-9993-fix-hdr10-to-dv-restore-hdr-metadata.patch"
+    patch -d "${PKG_BUILD}" -p1 < "${PROJECT_DIR}/${PROJECT}/patches/kodi/kodi-9992-fix-ordinary-sdr-colorimetry-restore.patch"
+  }

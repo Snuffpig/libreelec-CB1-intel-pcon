@@ -1,0 +1,146 @@
+From: Snuffpig <181518943+Snuffpig@users.noreply.github.com>
+Subject: [PATCH] drm/i915: switch HDR metadata on onboard DP-to-HDMI PCONs as a fastset
+
+Turning HDR10/HLG on or off changes infoframes.enable (GMP DIP) and the VSC
+SDP colorimetry, which i915 treats as a full modeset. On an onboard PCON that
+costs a TV resync and tears down display audio; when the player switches HDR
+on right after starting an HBR bitstream (Kodi does this when the mode change
+and the HDR switch arrive in separate commits), the audio teardown overlaps
+the HDA HBR bring-up and can latch the Gen12 audio backend fault.
+
+With i915.pcon_hdr_fastset=1 (default; 0 disables), on a PCON board
+already at >= 10 bpc with an unchanged pipe_bpp and output format, and no
+vendor InfoFrame (never Dolby Vision or LLDV), the HDR switch is applied as a
+fastset: intel_ddi_update_pipe_dp() rewrites the DIPs and MSA live, with no
+pipe or audio teardown.
+
+Verified on CM11EBV58W (PS185) + Sony Bravia 7 + Samsung Q990F (eARC): with
+the output already at 10 bpc, the PS185 latches HDR10 from the live DIP
+update, and HDR10 starts with DTS-HD MA / TrueHD no longer trip the Gen12
+audio fault that the separate HDR modeset caused mid HBR start-up. A rarer
+fault on the HBR -> PCM switch at stop remains (handled by linux-9956's
+recovery).
+
+diff --git a/drivers/gpu/drm/i915/display/intel_display.c b/drivers/gpu/drm/i915/display/intel_display.c
+index 42072f557..dd104cb76 100644
+--- a/drivers/gpu/drm/i915/display/intel_display.c
++++ b/drivers/gpu/drm/i915/display/intel_display.c
+@@ -4491,6 +4491,45 @@ static bool intel_dv_lab_active(const struct intel_crtc_state *state)
+ 		state->infoframes.hdmi.vendor.hdmi.dolby_vision;
+ }
+ 
++/*
++ * i915.pcon_hdr_fastset=1: on an onboard DP-to-HDMI PCON that is already at
++ * 10 bpc or more, switching HDR10/HLG metadata on or off (the DRM InfoFrame
++ * in the GMP DIP plus the VSC SDP colorimetry) is applied as a fastset.
++ * intel_ddi_update_pipe_dp() rewrites the DIPs without taking the pipe or
++ * audio down, so the TV does not resync and an HBR audio stream that is
++ * already running is not interrupted. Never for Dolby Vision or LLDV.
++ */
++static bool intel_pcon_hdr_fastset_ok(const struct intel_crtc_state *old_crtc_state,
++				      const struct intel_crtc_state *new_crtc_state)
++{
++	struct intel_display *display = to_intel_display(new_crtc_state);
++	u32 vendor = intel_hdmi_infoframe_enable(HDMI_INFOFRAME_TYPE_VENDOR);
++	u32 gmp = intel_hdmi_infoframe_enable(HDMI_PACKET_TYPE_GAMUT_METADATA);
++
++	/*
++	 * Enabling the GMP DIP (HDR10 DRM InfoFrame) from off (0 -> 1) does
++	 * not make the PS185 latch HDR10 without a modeset, and changing VSC
++	 * colorimetry (BT.2020 <-> BT.709) forces a modeset via
++	 * PIPE_CONF_CHECK_DP_VSC_SDP(vsc) so the AVI InfoFrame resets.
++	 */
++	return display->params.pcon_hdr_fastset &&
++		intel_display_pcon_board(display) &&
++		old_crtc_state->hw.active && new_crtc_state->hw.active &&
++		intel_crtc_has_type(old_crtc_state, INTEL_OUTPUT_DP) &&
++		intel_crtc_has_type(new_crtc_state, INTEL_OUTPUT_DP) &&
++		!intel_crtc_has_type(new_crtc_state, INTEL_OUTPUT_DP_MST) &&
++		!intel_crtc_has_type(new_crtc_state, INTEL_OUTPUT_EDP) &&
++		old_crtc_state->pipe_bpp >= 30 &&
++		old_crtc_state->pipe_bpp == new_crtc_state->pipe_bpp &&
++		old_crtc_state->output_format == new_crtc_state->output_format &&
++		!(!(old_crtc_state->infoframes.enable & gmp) &&
++		  (new_crtc_state->infoframes.enable & gmp)) &&
++		!((old_crtc_state->infoframes.enable |
++		   new_crtc_state->infoframes.enable) & vendor) &&
++		!intel_dv_lab_active(old_crtc_state) &&
++		!intel_dv_lab_active(new_crtc_state);
++}
++
+ static int intel_dv_lab_scanout_reject(struct intel_crtc *crtc,
+ 				     const char *stage, unsigned int reasons)
+ {
+@@ -5367,6 +5397,8 @@ intel_pipe_config_compare(const struct intel_crtc_state *current_config,
+ 	struct intel_crtc *crtc = to_intel_crtc(pipe_config->uapi.crtc);
+ 	struct drm_printer p;
+ 	u32 exclude_infoframes = 0;
++	bool pcon_hdr_fastset = fastset &&
++		intel_pcon_hdr_fastset_ok(current_config, pipe_config);
+ 	bool ret = true;
+ 
+ 	if (fastset)
+@@ -5721,6 +5753,10 @@ intel_pipe_config_compare(const struct intel_crtc_state *current_config,
+ 	if (current_config->vrr.enable || pipe_config->vrr.enable)
+ 		exclude_infoframes |= intel_hdmi_infoframe_enable(DP_SDP_ADAPTIVE_SYNC);
+ 
++	/* PCON HDR fastset: only the GMP DIP changes live; VSC changes modeset. */
++	if (pcon_hdr_fastset)
++		exclude_infoframes |= intel_hdmi_infoframe_enable(HDMI_PACKET_TYPE_GAMUT_METADATA);
++
+ 	PIPE_CONF_CHECK_X_WITH_MASK(infoframes.enable, ~exclude_infoframes);
+ 	PIPE_CONF_CHECK_X(infoframes.gcp);
+ 	PIPE_CONF_CHECK_INFOFRAME(avi);
+@@ -6135,7 +6174,8 @@ static void intel_crtc_check_fastset(const struct intel_crtc_state *old_crtc_sta
+ 	if (intel_dv_lab_active(old_crtc_state) != intel_dv_lab_active(new_crtc_state) ||
+ 	    ((intel_hdmi_uses_gmp_hdr(old_crtc_state) || intel_hdmi_uses_gmp_hdr(new_crtc_state)) &&
+ 	     memcmp(&old_crtc_state->infoframes.drm, &new_crtc_state->infoframes.drm,
+-		    sizeof(new_crtc_state->infoframes.drm)))) {
++		    sizeof(new_crtc_state->infoframes.drm)) &&
++	     !intel_pcon_hdr_fastset_ok(old_crtc_state, new_crtc_state))) {
+ 		new_crtc_state->uapi.mode_changed = true;
+ 		new_crtc_state->update_lrr = false;
+ 		new_crtc_state->update_m_n = false;
+@@ -6154,6 +6194,14 @@ static void intel_crtc_check_fastset(const struct intel_crtc_state *old_crtc_sta
+ 		if (allow_vblank_delay_fastset(old_crtc_state))
+ 			new_crtc_state->update_lrr = true;
+ 		new_crtc_state->uapi.mode_changed = false;
++		if (old_crtc_state->infoframes.enable != new_crtc_state->infoframes.enable &&
++		    intel_pcon_hdr_fastset_ok(old_crtc_state, new_crtc_state))
++			drm_info(display->drm,
++				 "[CRTC:%d:%s] PS185 PCON: HDR metadata %s as a fastset (no modeset)\n",
++				 crtc->base.base.id, crtc->base.name,
++				 new_crtc_state->infoframes.enable &
++				 intel_hdmi_infoframe_enable(HDMI_PACKET_TYPE_GAMUT_METADATA) ?
++				 "enabled" : "disabled");
+ 	}
+ 
+ 	if (intel_compare_link_m_n(&old_crtc_state->dp_m_n,
+diff --git a/drivers/gpu/drm/i915/display/intel_display_params.c b/drivers/gpu/drm/i915/display/intel_display_params.c
+index 809afa1f9..9951cf884 100644
+--- a/drivers/gpu/drm/i915/display/intel_display_params.c
++++ b/drivers/gpu/drm/i915/display/intel_display_params.c
+@@ -70,6 +70,11 @@ intel_display_param_named(pcon_sdr_420, bool, 0400,
+ 	"YCbCr 4:2:0 when 10-bit RGB does not fit (4K50/60), instead of 8-bit "
+ 	"RGB (default: true).");
+ 
++intel_display_param_named(pcon_hdr_fastset, bool, 0400,
++	"On onboard DP-to-HDMI PCON boards already at 10 bpc or more, switch "
++	"HDR10/HLG metadata on or off as a fastset instead of a full modeset: "
++	"no TV resync, audio left running (default: true).");
++
+ intel_display_param_named_unsafe(panel_use_ssc, int, 0400,
+ 	"Use Spread Spectrum Clock with panels [LVDS/eDP] "
+ 	"(default: auto from VBT)");
+diff --git a/drivers/gpu/drm/i915/display/intel_display_params.h b/drivers/gpu/drm/i915/display/intel_display_params.h
+index 48dc0a8fc..6b394057d 100644
+--- a/drivers/gpu/drm/i915/display/intel_display_params.h
++++ b/drivers/gpu/drm/i915/display/intel_display_params.h
+@@ -32,6 +32,7 @@ struct drm_printer;
+ 	param(int, pcon_audio_recovery, 1, 0400) \
+ 	param(int, pcon_hdr_latch, 1, 0400) \
+ 	param(bool, pcon_sdr_420, true, 0400) \
++	param(bool, pcon_hdr_fastset, true, 0400) \
+ 	param(int, panel_use_ssc, -1, 0600) \
+ 	param(int, vbt_sdvo_panel_type, -1, 0400) \
+ 	param(int, enable_dc, -1, 0400) \
