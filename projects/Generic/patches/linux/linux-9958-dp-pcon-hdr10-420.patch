@@ -1,16 +1,16 @@
 From: Snuffpig <181518943+Snuffpig@users.noreply.github.com>
-Subject: [PATCH] drm/i915/dp: Prefer 10-bit YCbCr 4:2:0 for HDR when 4K60 RGB drops to 8 bpc
+Subject: [PATCH] drm/i915/dp: Prefer 10/12-bit YCbCr 4:2:0 for HDR when 4K60 RGB drops to 8 bpc
 
 When PQ (HDR10) or HLG metadata and max_bpc >= 10 are requested on a mode
 supporting YCbCr 4:2:0 (drm_mode_is_420_also, e.g. 4K50/4K60) and RGB falls
 back below 10 bpc (pipe_bpp < 30), restore baseline pipe_bpp and try
-INTEL_OUTPUT_FORMAT_YCBCR420 so capable DP/PCON sinks deliver 10-bit
+INTEL_OUTPUT_FORMAT_YCBCR420 so capable DP/PCON sinks deliver 10/12-bit
 4:2:0 HDR instead of 8-bit RGB HDR. SDR-EOTF or malformed metadata blobs
 keep the stock path.
 
 i915.pcon_sdr_420 (default on; 0 restores 8-bit RGB) applies the same
 preference to plain SDR (no HDR blob, never Dolby Vision or LLDV), so a
-4K50/60 SDR mode (e.g. a 4K60 GUI) stays 10-bit and a following HDR10 start
+4K50/60 SDR mode (e.g. a 4K60 GUI) stays 10/12-bit and a following HDR10 start
 needs no PS185 re-latch retrain and can switch HDR as a fastset
 (linux-9986). Verified on CM11EBV58W + Sony Bravia 7: the 4:2:0 GUI looks
 correct.
@@ -29,7 +29,7 @@ index 442697724..809afa1f9 100644
  	"i915.pcon_sdr_420=1, which keeps 4K50/60 SDR at 10 bpc.");
  
 +intel_display_param_named(pcon_sdr_420, bool, 0400,
-+	"On onboard DP-to-HDMI PCON boards, also output plain SDR as 10-bit "
++	"On onboard DP-to-HDMI PCON boards, also output plain SDR as 10/12-bit "
 +	"YCbCr 4:2:0 when 10-bit RGB does not fit (4K50/60), instead of 8-bit "
 +	"RGB (default: true).");
 +
@@ -61,7 +61,7 @@ index c571ae871..17a0496fe 100644
 +/*
 + * HDR metadata with a 10-bit transfer function: PQ (HDR10) or HLG. Both
 + * need 10 bpc, and at 4K50/60 10-bit RGB exceeds the HDMI 2.0 TMDS limit,
-+ * so both prefer 10-bit 4:2:0. SDR or malformed blobs do not.
++ * so both prefer 10/12-bit 4:2:0. SDR or malformed blobs do not.
 + */
 +static bool intel_dp_hdr_blob_10bit_eotf(const struct drm_connector_state *conn_state)
 +{
@@ -76,9 +76,9 @@ index c571ae871..17a0496fe 100644
 +}
 +
 +/*
-+ * Prefer 10-bit 4:2:0 over 8-bit RGB: always for PQ/HLG, and with
++ * Prefer 10/12-bit 4:2:0 over 8-bit RGB: always for PQ/HLG, and with
 + * i915.pcon_sdr_420=1 also for plain SDR (no HDR blob), so a 4K50/60 SDR
-+ * mode stays 10-bit and a following HDR10 start is not a fresh 10-bit entry
++ * mode stays 10/12-bit and a following HDR10 start is not a fresh 10-bit entry
 + * for the PS185 (no re-latch retrain). Never for Dolby Vision or LLDV, which
 + * need the RGB tunnel.
 + */
