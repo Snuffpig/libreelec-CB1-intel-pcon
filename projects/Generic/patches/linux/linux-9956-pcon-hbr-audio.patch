@@ -14,6 +14,11 @@ PCON (Parade PS185):
 - Mute pin output amps on cleanup/close and across transport transitions
   until the post-InfoFrame vblank completes, while reconciling AC_DIG1_NONAUDIO,
   AC_DIG3_ICT, AC_PINCTL_EPT, full 32-byte InfoFrames, and DEV_SEL=0.
+- Keep a bitstream pin muted when it reattaches after a link drop (such as
+  the linux-9957 HDR10 retrain) until the next prepare redoes the bridge
+  reset. A prepare while the pin is detached sets the converter up as LPCM,
+  so unmuting on reattach sent DTS-HD/TrueHD to the TV labelled as LPCM and
+  could wedge the TV and soundbar decoders.
 - Recover from a latched Gen12 audio backend fault (0x65f20 bit 5) by
   power-cycling the display; i915.pcon_audio_recovery=0 only logs the
   fault. Resetting only display audio and the HDA controller, or retraining
@@ -586,7 +591,6 @@ index 5a4cd1fa8..81709c282 100644
  	 * @master_bind_complete: completion held during component master binding
  	 */
 diff --git a/sound/hda/codecs/hdmi/hdmi.c b/sound/hda/codecs/hdmi/hdmi.c
-index e139fc796..5dcaa486c 100644
 --- a/sound/hda/codecs/hdmi/hdmi.c
 +++ b/sound/hda/codecs/hdmi/hdmi.c
 @@ -429,14 +429,23 @@ static void hdmi_fill_audio_infoframe(struct hda_codec *codec,
@@ -748,7 +752,37 @@ index e139fc796..5dcaa486c 100644
  		/*
  		 * on recent platforms IEC Coding Type is required for HBR
  		 * support, read current Digital Converter settings and set
-@@ -1113,9 +1177,24 @@ static void hdmi_pcm_reset_pin(struct hdmi_spec *spec,
+@@ -1104,6 +1168,29 @@ static void hdmi_pcm_setup_pin(struct hdmi_spec *spec,
+ 	per_pin->setup = true;
+ 	per_pin->mux_idx = mux_idx;
+ 
++	/*
++	 * PCON: a link drop with the stream still running (such as the
++	 * linux-9957 HDR10 retrain) detaches the pin, and a prepare in that
++	 * window sets the converter up as LPCM, without NONAUDIO or HBR.
++	 * Unmuting on reattach would send the bitstream to the sink labelled
++	 * as LPCM, which can wedge the TV and soundbar decoders. Keep a
++	 * bitstream pin that has lost its hardware state muted until the
++	 * next prepare redoes the bridge reset in the right format and
++	 * unmutes it. A routine ELD refresh with valid state is unaffected.
++	 */
++	if (spec->intel_pcon_fixup && non_pcm && !per_pin->hw_state_valid) {
++		per_pin->defer_unmute = true;
++		if (get_wcaps(codec, per_pin->pin_nid) & AC_WCAP_OUT_AMP) {
++			snd_hda_set_dev_select(codec, per_pin->pin_nid,
++					       per_pin->dev_id);
++			snd_hda_codec_write(codec, per_pin->pin_nid, 0,
++					    AC_VERB_SET_AMP_GAIN_MUTE,
++					    AMP_OUT_MUTE);
++		}
++		snd_hda_hdmi_setup_audio_infoframe_muted(codec, per_pin, non_pcm);
++		return;
++	}
++
+ 	snd_hda_hdmi_setup_audio_infoframe(codec, per_pin, non_pcm);
+ }
+ 
+@@ -1113,9 +1200,24 @@ static void hdmi_pcm_reset_pin(struct hdmi_spec *spec,
  	if (per_pin->pcm_idx >= 0 && per_pin->pcm_idx < spec->pcm_used)
  		snd_hda_spdif_ctls_unassign(per_pin->codec, per_pin->pcm_idx);
  
@@ -773,7 +807,7 @@ index e139fc796..5dcaa486c 100644
  	per_pin->setup = false;
  	per_pin->channels = 0;
  }
-@@ -1710,13 +1789,23 @@ int snd_hda_hdmi_generic_pcm_prepare(struct hda_pcm_stream *hinfo,
+@@ -1710,13 +1812,23 @@ int snd_hda_hdmi_generic_pcm_prepare(struct hda_pcm_stream *hinfo,
  
  	/* Call sync_audio_rate to set the N/CTS/M manually if necessary */
  	/* Todo: add DP1.2 MST audio support later */
@@ -798,7 +832,7 @@ index e139fc796..5dcaa486c 100644
  		per_pin->setup = true;
  
  		if (spec->ops.prepare)
-@@ -1730,7 +1819,8 @@ int snd_hda_hdmi_generic_pcm_prepare(struct hda_pcm_stream *hinfo,
+@@ -1730,7 +1842,8 @@ int snd_hda_hdmi_generic_pcm_prepare(struct hda_pcm_stream *hinfo,
  					    stripe);
  		}
  
@@ -808,7 +842,7 @@ index e139fc796..5dcaa486c 100644
  		adlp_restore_pin_out(codec, per_pin);
  	}
  	if (spec->dyn_pin_out) {
-@@ -1753,6 +1843,29 @@ int snd_hda_hdmi_generic_pcm_cleanup(struct hda_pcm_stream *hinfo,
+@@ -1753,6 +1866,29 @@ int snd_hda_hdmi_generic_pcm_cleanup(struct hda_pcm_stream *hinfo,
  				     struct hda_codec *codec,
  				     struct snd_pcm_substream *substream)
  {
@@ -838,7 +872,7 @@ index e139fc796..5dcaa486c 100644
  	snd_hda_codec_cleanup_stream(codec, hinfo->nid);
  	return 0;
  }
-@@ -1805,6 +1918,14 @@ static int hdmi_pcm_close(struct hda_pcm_stream *hinfo,
+@@ -1805,6 +1941,14 @@ static int hdmi_pcm_close(struct hda_pcm_stream *hinfo,
  		}
  
  		guard(mutex)(&per_pin->lock);
@@ -853,7 +887,7 @@ index e139fc796..5dcaa486c 100644
  		per_pin->chmap_set = false;
  		memset(per_pin->chmap, 0, sizeof(per_pin->chmap));
  
-@@ -1860,8 +1981,12 @@ static void hdmi_set_chmap(struct hdac_device *hdac, int pcm_idx,
+@@ -1860,8 +2004,12 @@ static void hdmi_set_chmap(struct hdac_device *hdac, int pcm_idx,
  	guard(mutex)(&per_pin->lock);
  	per_pin->chmap_set = true;
  	memcpy(per_pin->chmap, chmap, ARRAY_SIZE(per_pin->chmap));
@@ -868,7 +902,7 @@ index e139fc796..5dcaa486c 100644
  }
  
  static bool is_hdmi_pcm_attached(struct hdac_device *hdac, int pcm_idx)
-@@ -2291,6 +2416,7 @@ void snd_hda_hdmi_setup_drm_audio_ops(struct hda_codec *codec,
+@@ -2291,6 +2439,7 @@ void snd_hda_hdmi_setup_drm_audio_ops(struct hda_codec *codec,
  	wmb();
  	spec->drm_audio_ops.pin2port = ops->pin2port;
  	spec->drm_audio_ops.pin_eld_notify = ops->pin_eld_notify;
