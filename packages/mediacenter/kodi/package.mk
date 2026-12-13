@@ -377,7 +377,7 @@ post_unpack() {
     # NUC11 PCON fork: Kodi fixes on top of the CB1 overlays.
     # Drop each kodi-99xx patch once CB1 carries its fix, either in
     # CB1_KODI_SOURCE_COMMIT or as a cb1-v2 overlay (see NUC11-PCON.md).
-    for overlay in kodi-9997-wire-output-telemetry-and-scantype.patch kodi-9995-fix-hdr10-basic-async-overlay-refresh.patch kodi-9994-fix-native-dv-kernel-mode-parity.patch kodi-9993-fix-hdr10-to-dv-restore-hdr-metadata.patch kodi-9992-fix-ordinary-sdr-colorimetry-restore.patch; do
+    for overlay in kodi-9997-wire-output-telemetry-and-scantype.patch kodi-9994-fix-native-dv-kernel-mode-parity.patch kodi-9992-fix-ordinary-sdr-colorimetry-restore.patch; do
       patch --batch --forward --fuzz=0 -p1 -d "${PKG_BUILD}" < "${PROJECT_DIR}/${PROJECT}/patches/kodi/${overlay}" ||
         die "NUC11 PCON Kodi patch failed: ${overlay}"
     done
