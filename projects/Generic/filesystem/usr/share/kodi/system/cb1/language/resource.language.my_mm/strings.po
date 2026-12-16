@@ -258,8 +258,8 @@ msgid "Playback mode"
 msgstr "ဖွင့်ခြင်းမုဒ်"
 
 msgctxt "#40864"
-msgid "Disable TV dynamic tone mapping"
-msgstr "TV ပြောင်းလဲနေသော တောက်ပမှု မြေပုံချခြင်း ပိတ်ရန်"
+msgid "Turn off TV tone mapping"
+msgstr "TV တောက်ပမှု မြေပုံချခြင်း ပိတ်ရန်"
 
 msgctxt "#40865"
 msgid "HDR10 default playback"
@@ -818,8 +818,8 @@ msgid "SDR output gamut"
 msgstr "SDR အထွက် အရောင်လွှမ်းခြုံမှု"
 
 msgctxt "#41271"
-msgid "Choose the colour gamut for SDR video playback. Auto preserves supported native SDR and uses BT.709 for SDR conversion."
-msgstr "SDR ဗီဒီယိုဖွင့်ခြင်းအတွက် အရောင်လွှမ်းခြုံမှုကို ရွေးပါ။ အလိုအလျောက်သည် ထောက်ပံ့သော မူရင်း SDR ကို ထိန်းထားပြီး SDR သို့ ပြောင်းလဲရာတွင် BT.709 ကို သုံးသည်။"
+msgid "Choose the colour gamut for SDR output. Auto follows the source gamut, including during conversion to SDR. If BT.2020 is unavailable, the output uses BT.709."
+msgstr "အလိုအလျောက်မုဒ်သည် SDR သို့ ပြောင်းလဲရာတွင်လည်း မူရင်း၏ အရောင်အကွာအဝေးကို လိုက်နာသည်။ BT.2020 မရနိုင်ပါက BT.709 ကို အသုံးပြုသည်။"
 
 msgctxt "#41272"
 msgid "BT.709"
@@ -1808,3 +1808,31 @@ msgstr "မီးခိုးရောင်"
 msgctxt "#42656"
 msgid "SDR Native"
 msgstr "SDR မူရင်း"
+
+msgctxt "#43844"
+msgid "Circuit defaults"
+msgstr "ဆားကစ်၏ မူလဆက်တင်များ"
+
+msgctxt "#43875"
+msgid "Profile"
+msgstr "ပရိုဖိုင်"
+
+msgctxt "#43876"
+msgid "GPU load"
+msgstr "GPU ဝန်အား"
+
+msgctxt "#43852"
+msgid "Video output formats"
+msgstr "ဗီဒီယို အထွက်ဖော်မတ်များ"
+
+msgctxt "#43857"
+msgid "Dolby Vision Master Reference format"
+msgstr "Dolby Vision Master Reference ဖော်မတ်"
+
+msgctxt "#43900"
+msgid "Kodi menu output"
+msgstr "Kodi မီနူး အထွက်"
+
+msgctxt "#43921"
+msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
+msgstr "Dolby Vision LLDV 4:2:2 12 ဘစ် (စမ်းသပ်ဆဲ)"

@@ -216,7 +216,7 @@ static void check_ipt_overlay(struct dvbridge_renderer *r,pl_gpu gpu,const struc
         glBindTexture(GL_TEXTURE_2D,texture);glTexSubImage2D(GL_TEXTURE_2D,0,X+odd,H-1-Y,1,1,GL_RGBA,GL_UNSIGNED_BYTE,px);
         glBindTexture(GL_TEXTURE_2D,0);assert(glGetError()==GL_NO_ERROR);
         ++id->picture;
-        dvbridge_renderer_set_overlay_visible(r,false);
+        dvbridge_renderer_set_overlay_visibility(r,false,true);
         assert(dvbridge_render_dv_reference_curve_prepare(r,&policy,id,source,m,bytes,10,10,geom,curve)==DVBRIDGE_DV_PENDING);
         assert(ready(r)==DVBRIDGE_DV_READY);
         const struct dvbridge_dv_policy_output *out=dvbridge_render_dv_policy_output(r);
@@ -224,11 +224,20 @@ static void check_ipt_overlay(struct dvbridge_renderer *r,pl_gpu gpu,const struc
         assert(out->value.margins[2]==4 && out->value.margins[3]==4);
         uint16_t levels[3];memcpy(levels,out->value.l1,sizeof(levels));
         unsigned before,after;const uint32_t *wire=dvbridge_packets(out->candidate,&before);
+        const unsigned l1_at=5+71;
+        assert(before && wire[5+70]==2 && wire[l1_at+4]==1 && wire[l1_at+3]==6);
+        const unsigned l5_at=l1_at+5+6;
+        assert(wire[l5_at+4]==5 && wire[l5_at+3]==8);
+        for(unsigned i=0;i<8;i++)assert(wire[l5_at+5+i]==0);
         uint32_t saved[640];memcpy(saved,wire,before*128*sizeof(*wire));
         struct dvbridge_native_overlay o={.texture=gui,.degamma=degamma,.pq=pq,.rect={0,0,W,H},.input_pq=input_pq};
         assert(dvbridge_render_dv_policy_update_overlay(r,&o,true));
         wire=dvbridge_packets(out->candidate,&after);assert(after && wire[5+61]==2);
-        assert(before!=after || memcmp(wire,saved,after*128*sizeof(*wire)));
+        assert(before==after && !memcmp(wire,saved,after*128*sizeof(*wire)));
+        assert(dvbridge_render_dv_policy_update_overlay(r,NULL,false));
+        wire=dvbridge_packets(out->candidate,&after);
+        assert(before==after && !memcmp(wire,saved,after*128*sizeof(*wire)));
+        assert(dvbridge_render_dv_policy_update_overlay(r,&o,true));
         assert(!memcmp(levels,out->value.l1,sizeof(levels)));
         assert(dvbridge_render_dv_policy_resolve(r,carrier,fbo,flip));
         unsigned char pixels[8];glBindFramebuffer(GL_FRAMEBUFFER,fbo);
@@ -260,7 +269,7 @@ static void check_ipt_overlay(struct dvbridge_renderer *r,pl_gpu gpu,const struc
     }
     r->fragment_quad=quad;l5->l5.top_offset=l5->l5.bottom_offset=0;
     pl_tex_destroy(gpu,&carrier);pl_tex_destroy(gpu,&gui);pl_tex_destroy(gpu,&degamma);pl_tex_destroy(gpu,&pq);
-    printf("IPT overlay: even/odd alpha, SDR/PQ, both flips, unchanged L1, regenerated L5, fragment quad=%d\n",quad);
+    printf("IPT overlay: even/odd alpha, SDR/PQ, both flips, stable L1 and full-raster L5, fragment quad=%d\n",quad);
 }
 static void check_curve_geometry(void)
 {
@@ -506,6 +515,154 @@ int main(void)
         dvbridge_render_dv_policy_cancel(r);glFinish();assert(dvbridge_render_dv_policy_poll(r)==DVBRIDGE_DV_IDLE);
     }
     m->num_ext_blocks=ext_count;
+    // A single above-target RGB sample can be hidden by the 2x2 L1 reduction.
+    policy.mode=DVBRIDGE_MODE_MASTER_REFERENCE;
+    policy.master_ipt=false;
+    struct dvbridge_curve_config fixed={
+        .revision=id.revision,.source_hdr=true,.output_hdr10=true,.target_nits=10000,
+        .sdr_white_nits=203,.gamut=DVBRIDGE_GAMUT_BT2020,.profile_id=78,.profile_revision=1,
+        .hdr_mapping={.source_peak=4000,.target_peak=1000,.mode=PL_CB1_BASE_ST2094_10},
+        .adjust_dv_metadata=true,
+    };
+    const uint16_t ceiling=reference_metadata_ceiling(&fixed,fixed.hdr_mapping);
+    assert(ceiling>0 && ceiling<4095);
+    struct pl_cb1_luminance_curve fixed_expansion={
+        .hdr_mapping={.mode=PL_CB1_BASE_HDR,.target_peak=1000,.source_peak=600,.expansion_start=100}};
+    resolve_hdr_base(&fixed_expansion,&source,m,bytes);
+    assert(fixed_expansion.hdr_mapping.source_peak==600);
+    assert(reference_metadata_ceiling(&fixed,fixed_expansion.hdr_mapping)==ceiling);
+    fixed_expansion.hdr_mapping.expansion_start=600;
+    assert(!reference_metadata_ceiling(&fixed,fixed_expansion.hdr_mapping));
+    fixed_expansion.hdr_mapping.source_peak=4000;
+    resolve_hdr_base(&fixed_expansion,&source,m,bytes);
+    assert(fixed_expansion.hdr_mapping.source_peak==4000);
+    assert(!reference_metadata_ceiling(&fixed,fixed_expansion.hdr_mapping));
+    const unsigned targets[]={892,1500,3300};
+    for(size_t sample=0;sample<sizeof(targets)/sizeof(*targets);sample++){
+        struct dvbridge_curve_config rounding=fixed;
+        rounding.hdr_mapping.target_peak=targets[sample];
+        const double pq=linear_to_pq(targets[sample]/10000.0);
+        const double compact_sample=round(pq*65535.0)/65535.0;
+        const uint16_t emitted_l1=(uint16_t)floor(floor(fmax(pq,compact_sample)*100000+.5)/100000*4096+.5);
+        assert(reference_metadata_ceiling(&rounding,rounding.hdr_mapping)>=emitted_l1);
+        assert(reference_metadata_ceiling(&rounding,rounding.hdr_mapping)/4095.0>=pq);
+    }
+    pl_tex bounded_carrier=pl_tex_create(gpu,pl_tex_params(.w=3840,.h=2160,.renderable=true,
+                                       .format=pl_find_named_fmt(gpu,"rgba8")));
+    GLuint bounded_fbo=0;
+    assert(bounded_carrier && pl_opengl_unwrap(gpu,bounded_carrier,NULL,NULL,&bounded_fbo) && bounded_fbo);
+    for(unsigned frame=0;frame<11;frame++){
+        fixed.adjust_dv_metadata=frame!=4;
+        if(frame==5) {
+            fixed.profile_revision++;
+            fixed.hdr_mapping.mode=PL_CB1_BASE_HDR;
+            fixed.hdr_mapping.compressor=(struct pl_cb1_compressor){.threshold_nits=250,.ratio=4,.knee_stops=.5f};
+        }
+        if(frame==6)
+            fixed.processing=profile.processing;
+        if(frame>=7){
+            fixed.profile_revision++;
+            fixed.processing=(struct pl_cb1_processing){0};
+            fixed.hdr_mapping=(struct pl_cb1_hdr_mapping){
+                .target_peak=1000,.mode=frame==7 ? PL_CB1_BASE_DYNAMIC_COMPRESSION :
+                  frame==8 ? PL_CB1_BASE_DYNAMIC_LIBPLACEBO : PL_CB1_BASE_DYNAMIC_EXPANSION,
+                .dynamic={.strength=1,.fallback_peak=4000,.limit_highlights=frame==9}};
+        }
+        id.picture++;
+        assert(dvbridge_render_dv_reference_curve_prepare(r,&policy,&id,&source,m,bytes,10,10,geom,&fixed)
+               ==DVBRIDGE_DV_PENDING);
+        if(frame==0 || frame==2){
+            glFinish();
+            r->dv.delete_sync(r->dv.fence);
+            r->dv.fence=NULL;
+            const GLuint texture=pl_opengl_unwrap(gpu,r->rgb,NULL,NULL,NULL);
+            assert(texture);
+            const float spot[]={.82,0,0,1, 0,0,0,1, 0,0,0,1, 0,0,0,1};
+            GLint previous_texture;
+            glGetIntegerv(GL_TEXTURE_BINDING_2D,&previous_texture);
+            glBindTexture(GL_TEXTURE_2D,texture);
+            glTexSubImage2D(GL_TEXTURE_2D,0,0,0,2,2,GL_RGBA,GL_FLOAT,spot);
+            glBindTexture(GL_TEXTURE_2D,previous_texture);
+            assert(glGetError()==GL_NO_ERROR && dv_analyze(r,r->rgb));
+        }
+        assert(ready(r)==DVBRIDGE_DV_READY);
+        out=dvbridge_render_dv_policy_output(r);
+        assert(out && out->value.l1[1]<=ceiling && out->value.container.hdr.max_luma==10000);
+        if(frame==0 || frame==2)
+            assert(out->value.l1[1]<ceiling);
+        const bool bounded=frame==1 || frame==5 || (frame>=7 && frame<=9);
+        assert(out->value.source_pq[1]==(bounded ? ceiling : 4095));
+        if(frame!=0){
+            assert(dvbridge_render_dv_policy_resolve(r,bounded_carrier,bounded_fbo,false));
+            assert(dvbridge_render_dv_policy_commit(r,&id,bounded_carrier,out->resolve_serial));
+        }else dvbridge_render_dv_policy_cancel(r);
+        glFinish();
+        assert(dvbridge_render_dv_policy_poll(r)==DVBRIDGE_DV_IDLE);
+    }
+    pl_tex_destroy(gpu,&bounded_carrier);
+    // Authored Adaptive uses the chosen Reference reconstruction and transports the Legacy L1.
+    const struct dvbridge_curve_config adaptive={
+        .revision=id.revision,.source_hdr=true,.output_hdr10=true,.target_nits=10000,
+        .sdr_white_nits=203,.gamut=DVBRIDGE_GAMUT_BT2020,
+        .hdr_mapping={.target_peak=2000,.mode=PL_CB1_BASE_DYNAMIC_ADAPTIVE_HDR,
+                      .dynamic={.strength=1,.fallback_peak=1000}},
+        .adjust_dv_metadata=true,.adaptive_display={.gamut=DVBRIDGE_GAMUT_BT2020},
+    };
+    AVDOVIColorMetadata *adaptive_color=av_dovi_get_color(m);
+    const unsigned original_source_peak=adaptive_color->source_max_pq;
+    adaptive_color->source_max_pq=3079;
+    const struct cb1_cmv40_options saved_cmv40=r->cmv40;
+    const bool saved_l2_disabled=r->l2_trims_disabled;
+    for(int master=0;master<2;master++){
+        policy.mode=master?DVBRIDGE_MODE_MASTER_REFERENCE:DVBRIDGE_MODE_REFERENCE_COMPACT;
+        policy.master_ipt=!!master;
+        dvbridge_renderer_set_l2_trims_disabled(r,false);
+        dvbridge_renderer_set_cmv40(r,NULL);
+        id.picture++;
+        assert(dvbridge_render_dv_reference_curve_prepare(r,&policy,&id,&source,m,bytes,10,10,geom,&adaptive)
+               ==DVBRIDGE_DV_PENDING);
+        assert(ready(r)==DVBRIDGE_DV_READY);
+        out=dvbridge_render_dv_policy_output(r);
+        uint16_t projected[3];
+        assert(cb1_dv_enhanced_analysis(&r->dv.enhanced_plan,projected));
+        assert(out && out->value.policy.mode==policy.mode && out->value.fel_reconstructed &&
+            out->value.output_generation==DVBRIDGE_RECONSTRUCTED_ENHANCED &&
+            !memcmp(projected,out->value.l1,sizeof(projected)));
+        assert(out->value.source_pq[1]>=out->value.l1[1] && out->value.source_pq[1]<4095 &&
+               out->value.container.hdr.max_luma==10000);
+        float input[4],expanded[4],scene,mastering,average;
+        reference_read(gpu,r->rgb,0,0,1,1,input);
+        reference_read(gpu,out->intermediate,0,0,1,1,expanded);
+        const double linear[]={10000*pq_to_linear(input[0]),10000*pq_to_linear(input[1]),
+                               10000*pq_to_linear(input[2])};
+        double expected[3];
+        assert(cb1_dv_enhanced_pixel(&r->dv.enhanced_plan,linear,expected));
+        for(unsigned c=0;c<3;c++)
+            assert(fabs(linear_to_pq(expected[c]/10000)-expanded[c])<.0002);
+        assert(dvbridge_renderer_studio_dynamic_peak(r,&scene,&mastering,&average) &&
+               scene>950 && scene<1050 && fabsf(mastering-scene)<1 && average>0 && average<scene);
+        unsigned count;
+        const uint32_t *wire=dvbridge_packets(out->candidate,&count);
+        assert(count && wire[5+61]==(master?2:0));
+        dvbridge_render_dv_policy_cancel(r);glFinish();assert(dvbridge_render_dv_policy_poll(r)==DVBRIDGE_DV_IDLE);
+    }
+    AVDOVIDmData *adaptive_l1=av_dovi_get_ext(m,0);
+    const uint16_t original_l1_max=adaptive_l1->l1.max_pq;
+    adaptive_l1->l1.max_pq=1900;
+    id.picture++;
+    assert(dvbridge_render_dv_reference_curve_prepare(r,&policy,&id,&source,m,bytes,10,10,geom,&adaptive)
+           ==DVBRIDGE_DV_PENDING);
+    assert(ready(r)==DVBRIDGE_DV_READY);
+    out=dvbridge_render_dv_policy_output(r);
+    assert(out && out->value.output_generation==DVBRIDGE_SOURCE_METADATA &&
+        out->value.l1[1]==1900 && out->value.fel_reconstructed && !out->value.measured);
+    assert(out->intermediate==r->rgb);
+    dvbridge_render_dv_policy_cancel(r);glFinish();assert(dvbridge_render_dv_policy_poll(r)==DVBRIDGE_DV_IDLE);
+    adaptive_l1->l1.max_pq=original_l1_max;
+    adaptive_color->source_max_pq=original_source_peak;
+    dvbridge_renderer_set_cmv40(r,&saved_cmv40);
+    dvbridge_renderer_set_l2_trims_disabled(r,saved_l2_disabled);
+    policy.master_ipt=false;
     policy.mode=DVBRIDGE_MODE_MASTER_REFERENCE;
     source.enhancement_layer=NULL;
     assert(dvbridge_render_dv_reference_curve_prepare(r,&policy,&id,&source,m,bytes,10,10,geom,&curve)==DVBRIDGE_DV_FAILED);
@@ -543,6 +700,26 @@ int main(void)
     assert(fmaxf(p5_rgb[0],fmaxf(p5_rgb[1],p5_rgb[2]))-
            fminf(p5_rgb[0],fminf(p5_rgb[1],p5_rgb[2]))>.03f);
     puts("P5: Master reconstructed picture identical in YCbCr and IPT carriers");
+    p5->source_max_pq=3079;
+    policy.master_ipt=true;
+    dvbridge_renderer_set_cmv40(r,NULL);
+    for(int identity=0;identity<2;identity++){
+        adaptive_l1->l1.max_pq=identity?1900:3079;
+        id.picture++;
+        assert(dvbridge_render_dv_reference_curve_prepare(r,&policy,&id,&source,m,bytes,10,NAN,geom,&adaptive)
+               ==DVBRIDGE_DV_PENDING);
+        assert(ready(r)==DVBRIDGE_DV_READY);
+        out=dvbridge_render_dv_policy_output(r);
+        assert(out && !out->value.fel_reconstructed && out->value.output_generation==
+               (identity?DVBRIDGE_SOURCE_METADATA:DVBRIDGE_RECONSTRUCTED_ENHANCED));
+        unsigned count;
+        const uint32_t *wire=dvbridge_packets(out->candidate,&count);
+        assert(count && wire[5+61]==2);
+        dvbridge_render_dv_policy_cancel(r);glFinish();assert(dvbridge_render_dv_policy_poll(r)==DVBRIDGE_DV_IDLE);
+    }
+    adaptive_l1->l1.max_pq=original_l1_max;
+    p5->source_max_pq=original_source_peak;
+    dvbridge_renderer_set_cmv40(r,&saved_cmv40);
     // Raw Master still accepts a 1080p film scaled to the UHD carrier.
     pl_tex hd_y=plane(gpu,1920,1080,"r16",p010(510),0);
     pl_tex hd_uv=plane(gpu,960,540,"rg16",p010(557),p010(564));
@@ -570,6 +747,54 @@ int main(void)
     assert(r->studio_peak_failed && !r->studio_peak);
     for(int c=0;c<4;c++)assert(fabsf(before[c]-after[c])<1e-6f);
     dvbridge_renderer_begin_studio_peak(r,&id);assert(!r->studio_peak);
+    pl_tex_destroy(gpu,&test_in);pl_tex_destroy(gpu,&test_out);
+    // Compare the actual libplacebo shader with and without the expansion limiter.
+    const float bright=linear_to_pq(.3);
+    for(unsigned i=0;i<256;i++){
+        test_data[i*4]=bright;
+        test_data[i*4+1]=test_data[i*4+2]=i%16<8 ? bright : linear_to_pq(.01);
+        test_data[i*4+3]=1;
+    }
+    test_in=reference_texture(gpu,16,16,test_data);
+    test_out=reference_texture(gpu,16,16,NULL);
+    test_src=reference_frame(test_in,16,16);
+    test_dst=reference_frame(test_out,16,16);
+    test_src.repr=test_dst.repr=pl_color_repr_rgb;test_src.color=test_dst.color=pl_color_space_hdr10;
+    test_src.color.hdr.max_luma=test_dst.color.hdr.max_luma=10000;
+    struct pl_cb1_luminance_curve expansion={.processing=&profile.processing,
+        .hdr_mapping={.source_peak=3000,.target_peak=2000,.expansion_start=.1f,
+         .mode=PL_CB1_BASE_DYNAMIC_EXPANSION,.dynamic={.strength=1,.fallback_peak=4000,.scene_average=100}}};
+    for(unsigned step=0;step<4;step++){
+        const bool limit=step==1 || step==2;
+        expansion.hdr_mapping.dynamic.limit_highlights=limit;
+        expansion.hdr_mapping.dynamic.strength=step==2 ? 0 : 1;
+        assert(render_video_retry(r,&test_src,&test_dst,&test_params,&expansion));
+        float gray[4],red[4];
+        reference_read(gpu,test_out,2,2,1,1,gray);
+        reference_read(gpu,test_out,12,2,1,1,red);
+        const double gray_nits=10000*pq_to_linear(gray[0]);
+        const float red_peak=fmaxf(red[0],fmaxf(red[1],red[2]));
+        if(limit){
+            assert(gray_nits<=2005);
+            assert(10000*pq_to_linear(red_peak)<=2005);
+        }else{
+            assert(gray_nits>=2950 && gray_nits<=3005);
+            assert(red_peak<=bright+.0002f);
+        }
+    }
+    reset_dynamic_peak(r);
+    expansion.hdr_mapping.dynamic.strength=0;
+    for(unsigned step=0;step<3;step++){
+        const bool limited=step!=1;
+        expansion.dynamic_peak=NULL;
+        expansion.revision++;
+        expansion.hdr_mapping.dynamic.limit_highlights=limited;
+        resolve_dynamic_peak(r,&expansion,&test_src,NULL,0,id.stream,15+step);
+        assert(r->dynamic_pending==limited);
+        assert((expansion.dynamic_peak!=NULL)==limited);
+        glFinish();
+    }
+    reset_dynamic_peak(r);
     pl_tex_destroy(gpu,&test_in);pl_tex_destroy(gpu,&test_out);
     pl_renderer_destroy(&oracle);
     av_free(m);dvbridge_renderer_destroy(r);assert(dvbridge_retirement_owner_destroy(&owner));

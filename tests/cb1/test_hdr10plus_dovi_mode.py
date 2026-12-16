@@ -33,6 +33,7 @@ class HDR10PlusDVModeTests(unittest.TestCase):
         program = r'''
 #define HAVE_DVBRIDGE
 #include "cores/VideoPlayer/DVDCodecs/Video/DVOutputTransport.h"
+#include "utils/DVBridgeLldv.h"
 #include "dvbridge_policy.h"
 #include "cb1_hdr10_ai.h"
 #include "cores/VideoPlayer/DVDCodecs/Video/DVMetadataBuffer.h"
@@ -219,6 +220,7 @@ int main(){
         self.compile_run(r'''
 #define HAVE_DVBRIDGE
 #include "cores/VideoPlayer/DVDCodecs/Video/DVOutputTransport.h"
+#include "utils/DVBridgeLldv.h"
 #include "dvbridge_policy.h"
 #include "cb1_hdr10_ai.h"
 #include "cb1_hdr10plus_dovi.h"
@@ -306,6 +308,25 @@ int main(){
  ++b.picture;
  assert(s.DescribeHDR10Plus(b,next,8./60,55,&result)==D::Prepare);
  assert(result.raw.l1_max>2081 && s.Presented(b,result.id,true));
+ // A missing MaxSCL and an unusable histogram cannot stop an accepted stream.
+ auto unmeasurable=std::make_shared<AVDynamicHDRPlus>(*peakless);
+ unmeasurable->params[0].average_maxrgb={581,100000};
+ ++b.picture;
+ assert(s.DescribeHDR10Plus(b,unmeasurable,8.1/60,56,&result)==D::Prepare);
+ assert(result.raw.l1_max==4095 && result.raw.l1_avg>0 && s.Presented(b,result.id,true));
+ pl_hdr_metadata staticHDR{};
+ staticHDR.max_luma=1000;
+ ++b.picture;
+ assert(s.DescribeHDR10Plus(b,unmeasurable,8.15/60,56,&result,staticHDR)==D::Prepare);
+ assert(result.raw.l1_max==3079 && !(result.source_flags&CB1_SOURCE_STATISTICS));
+ assert(s.Presented(b,result.id,true));
+ auto zero=std::make_shared<AVDynamicHDRPlus>(*unmeasurable);
+ for(unsigned i=0;i<3;i++)zero->params[0].distribution_maxrgb[i].percentile={0,1};
+ zero->params[0].average_maxrgb={0,1};
+ ++b.picture;assert(s.DescribeHDR10Plus(b,zero,8.2/60,57,&result)==D::Prepare);
+ assert(result.raw.l1_max==4095 && result.raw.l1_avg==0 && s.Presented(b,result.id,true));
+ ++b.picture;assert(s.DescribeHDR10Plus(b,next,8.3/60,58,&result)==D::Prepare);
+ assert(result.raw.l1_max<4095 && result.source_flags==7 && s.Presented(b,result.id,true));
  const auto lastGood=b.picture;
  auto bad=std::make_shared<AVDynamicHDRPlus>(*next);bad->params[0].maxscl[0].den=0;
  ++b.picture;assert(s.DescribeHDR10Plus(b,bad,9./60,60,&result)==D::Native);
@@ -333,7 +354,7 @@ int main(){
  assert(result.raw.l1_avg==1500 && result.source_flags==1 && s.Presented(b,result.id,true));
 }
 '''.replace('ENUMS',enums).replace('PREFERENCES',preferences).replace('CLASS',declaration).replace('METHODS',methods),
-            sources=(ENGINE/'src/cb1_hdr10plus_dovi.c',))
+            sources=(ENGINE/'src/cb1_hdr10plus_dovi.c',),libraries=('-lplacebo',))
 
     def snapshot_sources(self):
         native = Path(os.environ.get('KODI_TEST_SUPPORT_TREE', str(TREE)))
@@ -346,7 +367,10 @@ int main(){
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             code, binary = root/'check.cpp', root/'check'
-            code.write_text('#include <array>\n#include "cb1_cmv40.h"\n#include "cores/VideoPlayer/CB1StudioLiveEdit.h"\n'+program.replace("EXPECTED_ENGINE", EXPECTED_ENGINE))
+            code.write_text('#include <array>\n#include "cb1_cmv40.h"\n'
+                            '#include "cores/VideoPlayer/CB1StudioLiveEdit.h"\n'
+                            '#include "utils/SDROutputGamut.h"\n'
+                            + program.replace("EXPECTED_ENGINE", EXPECTED_ENGINE))
             objects = []
             for index, source in enumerate(sources):
                 if source.suffix != '.c':
@@ -452,6 +476,7 @@ int main(){
         self.compile_run(program)
 
     def test_circuit_append_does_not_change_existing_ids_or_engine(self):
+        expected = "CB1-HDR10PDVR.1.1" if os.environ.get("CB1_TEST_ENGINE") else "CB1-HDR10PDVR.1.0"
         self.compile_run(r'''
 #include "cb1_circuit.h"
 #include <cassert>
@@ -460,9 +485,9 @@ int main(){
  assert(!std::strcmp(cb1_engine_version(),"EXPECTED_ENGINE"));
  assert(CB1_DV_HDR10PLUS==12 && CB1_HDR10_DV_REFERENCE==7 && CB1_HDR10_DV_ADAPTIVE==8);
  const char* guided=cb1_circuit_version(static_cast<cb1_circuit>(13));
- assert(guided && !std::strcmp(guided,"CB1-HDR10PDVR.1.0"));
+ assert(guided && !std::strcmp(guided,"EXPECTED_GUIDED"));
 }
-''', sources=(ENGINE/'src/cb1_circuit.c',))
+'''.replace("EXPECTED_GUIDED", expected), sources=(ENGINE/'src/cb1_circuit.c',))
 
     def test_prediction_epoch_is_not_confused_with_source_binding_revision(self):
         headers = TREE/'xbmc/cores/VideoPlayer/DVDCodecs/Video'
@@ -482,6 +507,7 @@ int main(){
         self.compile_run(r'''
 #define HAVE_DVBRIDGE
 #include "cores/VideoPlayer/DVDCodecs/Video/DVOutputTransport.h"
+#include "utils/DVBridgeLldv.h"
 #include "dvbridge_policy.h"
 #include "cb1_cmv40.h"
 #include "cb1_l1l3_model.h"
@@ -808,8 +834,8 @@ int main(){
         check = body(vaapi, 'CDVDVideoCodec::VCReturn CDecoder::Check(')
         check = check[check.index('  if (state == VAAPI_OPEN &&'):check.index('#endif')]
         renderer = (TREE/'xbmc/cores/VideoPlayer/VideoRenderers/HwDecRender/RendererVAAPIGLES.cpp').read_text()
-        upload = body(renderer, 'bool CRendererVAAPIGLES::UploadTexture(')
-        publication = upload[upload.index('  if (window && buf.doviSourcePicture)'):upload.rindex('#endif')]
+        upload = body(renderer, 'bool CRendererVAAPIGLES::UploadTexture(int index, [[maybe_unused]] bool publishImport)')
+        publication = upload[upload.index('  if (publishImport && window && buf.doviSourcePicture)'):upload.rindex('#endif')]
         layer = body(renderer, 'bool CRendererVAAPIGLES::BuildDVBridgeLayer(')
         layer_gate = layer[layer.index('  bool hdr10 ='):layer.index('  const bool sdr =')].replace('  bool hdr10 =','  hdr10 =')
         window = (TREE/'xbmc/windowing/gbm/WinSystemGbmGLESContext.cpp').read_text()
@@ -888,7 +914,7 @@ bool LayerEligible(const Picture& source){
  LAYER_GATE
  return hdr10;
 }
-void Import(Window* window,const Picture& picture){
+void Import(Window* window,const Picture& picture,bool publishImport){
  struct Metadata{DVBRIDGE::SourceBinding Binding()const{return {};}} metadata;
  struct Buffer{const Picture* doviSourcePicture;decltype(metadata) doviMetadata;} buf{&picture,{}};
  constexpr int m_sourceHeight=16;
@@ -934,7 +960,9 @@ int main(){
  // Native presentation publishes identity/geometry before any AI mode is selected.
  assert(current.hdr10Source==HDR10SourceMode::Native);
  assert(!window.Caps(&picture).isHDR10Plus);
- Import(&window,picture);
+ Import(&window,picture,false);
+ assert(!window.Caps(&picture).isHDR10Plus);
+ Import(&window,picture,true);
  auto caps=window.Caps(&picture);
  assert(caps.isHDR10 && caps.hdr10PlusSource && caps.isHDR10Plus);
  picture.iFlags=DVP_FLAG_INTERLACED;assert(!window.Caps(&picture).isHDR10Plus);picture.iFlags=0;
@@ -1026,7 +1054,8 @@ int main(){
  assert(result.informationGeneration==17 && !result.metadata && result.output.hdr10PlusDV);
  assert(result.output.guidedSourceFields==2 && result.output.guidedEstimatedFields==5);
  assert(result.output.untranslatedCurve && result.output.untranslatedSaturation);
- assert(result.output.circuit=="CB1-HDR10PDVR.1.0" && result.output.engine=="EXPECTED_ENGINE");
+ assert(result.output.circuit==cb1_circuit_version(CB1_HDR10PLUS_DV_REFERENCE) &&
+        result.output.engine=="EXPECTED_ENGINE");
  assert(result.output.emittedL1[1]==3079);
  assert(CDVPlaybackInfo::Mode(result.output)=="Dolby Vision Rendering");
  // Display mapping is a committed-frame fact, independent of later preferences.

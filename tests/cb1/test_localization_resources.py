@@ -27,6 +27,8 @@ def placeholders(text):
 class LocalizationTests(unittest.TestCase):
     def test_fragment_integrity(self):
         source = catalog(TREE)
+        model_names = {41370}  # ArtCNN C4F16 has the same spelling in every locale.
+        self.assertEqual(source[41370], "ArtCNN C4F16")
         fragments = sorted((ROOT / 'language').glob('resource.language.*/strings.po'))
         self.assertEqual(len(fragments), 74)
         inventory = {i for i in source if i == 20478 or 36922 <= i <= 36937 or (40810 <= i <= 41999 and i != 41229) or i == 42656}
@@ -58,9 +60,15 @@ class LocalizationTests(unittest.TestCase):
                     'resource.language.tr_tr', 'resource.language.zh_cn', 'resource.language.zh_tw',
                 } else set()
                 dolby_transport = set(range(43840, 43845)) if path.parent.name == "resource.language.fr_fr" else set()
-                self.assertEqual(ids, (inventory - folder_upscaling - policy_labels) | native_fixes |
+                player_info = {43844, 43875, 43876}
+                output_labels = {43852, 43857, 43900, 43921}
+                display_target = (set(range(43877, 43886)) | set(range(43900, 43922)) |
+                                  {43853, 43855, 43856}) if path.parent.name in {
+                    'resource.language.fr_fr', 'resource.language.fr_ca'
+                } else set()
+                self.assertEqual(ids, (inventory - folder_upscaling - policy_labels - model_names) | native_fixes |
                                  beta_logging | localized_folder | localized_policy | hungarian_v2 |
-                                 playback_sections | dolby_transport | (
+                                 playback_sections | dolby_transport | player_info | output_labels | display_target | (
                                      {43849} if path.parent.name in {'resource.language.fr_fr',
                                                                    'resource.language.fr_ca'}
                                      else set()))
@@ -83,7 +91,12 @@ class LocalizationTests(unittest.TestCase):
                     for term in ('Master Reference', 'LLDV Reference', 'Anime4K Fast', 'FSRCNNX', 'FSR 1'):
                         if term in original:
                             self.assertIn(term, translated, (i, term))
-                caption = dict((i, translated) for i, _, translated in rows)[41283]
+                strings = {i: value for i, _, value in rows}
+                self.assertIn('IPT', strings[40917])
+                self.assertIn('5', strings[40917])
+                self.assertIn('Dolby Vision Master Reference', strings[43857])
+                self.assertIn('Dolby Vision LLDV 4:2:2', strings[43921])
+                caption = strings[41283]
                 self.assertIn('Dolby Vision', caption)
                 if path.parent.name in ('resource.language.fr_fr', 'resource.language.fr_ca'):
                     self.assertEqual(caption, 'Le téléviseur ne déclare pas de Dolby Vision')
@@ -106,7 +119,11 @@ class LocalizationTests(unittest.TestCase):
         language = (studio / 'studio-language.js').read_text(encoding='utf8')
         self.assertIn("esc(t('HDMI format'))", browser)
         self.assertIn("studioSignalLabels(video,languageTag,t)", browser)
-        self.assertIn("'Circuit Profiles':'Útvonalprofilok'", language)
+        self.assertEqual(strings[41519], 'Lejátszási lánc')
+        self.assertTrue(strings[41347].startswith('Válassz '))
+        self.assertIn("BT.709", strings[41271])
+        self.assertIn("'Circuit':'Lejátszási lánc'", language)
+        self.assertIn("'Circuit Profiles':'Lejátszási lánc profiljai'", language)
         self.assertIn("'Dolby Vision LLDV':'Dolby Vision Player-Led (LLDV)'", language)
 
     def test_localized_panel_ids_and_font_provenance(self):

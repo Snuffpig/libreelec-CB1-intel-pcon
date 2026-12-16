@@ -2503,5 +2503,109 @@
       "drivers/gpu/drm/i915/display/intel_hdmi.c": "Apply the common LLDV timing guard in the shared i915 and Xe display code.",
       "include/drm/drm_dvbridge.h": "Define canonical and rounded fractional CTA timing admission."
     }
+  },
+  "packages/mediacenter/kodi/cb1-v2/0133-kodi-displayport-hdr10.patch": {
+    "owner": "Admit guarded HDR10 conversion on external DisplayPort and restore the connector after playback.",
+    "files": {
+      "xbmc/windowing/gbm/WinSystemGbmGLContext.cpp": "Check HDR10 depth and select the Pascal scanout on eligible external DP.",
+      "xbmc/windowing/gbm/WinSystemGbmGLESContext.cpp": "Apply the same guarded HDR10 policy as the desktop GL backend.",
+      "xbmc/windowing/gbm/drm/DRMAtomic.cpp": "Clear inherited DP HDR state in the first accepted SDR transaction.",
+      "xbmc/windowing/gbm/drm/DRMConnector.h": "Require verified TMDS routing before offering dynamic HDR10+ on a DP connector.",
+      "xbmc/windowing/gbm/drm/DRMAtomic.h": "Track repeated static HDR10 DisplayPort commit failures for bounded recovery."
+    }
+  },
+  "projects/Generic/patches/linux/linux-9993-amd-displayport-hdr10.patch": {
+    "owner": "Validate the AMD DisplayPort HDR10 stream and its active converter limits.",
+    "files": {
+      "drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_dv.c": "Expose only the static HDR10 guard and confirm the accepted DP stream.",
+      "drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c": "Check advertised PCON depth and receiver bandwidth before selecting a candidate.",
+      "drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c": "Permit blanking before checking a replacement DP sink and reject unsupported PQ on reactivation."
+    }
+  },
+  "projects/Generic/patches/linux/linux-9994-intel-displayport-hdr10-depth.patch": {
+    "owner": "Apply the 10-bit floor during Intel DisplayPort format selection.",
+    "files": {
+      "drivers/gpu/drm/i915/display/intel_dp.c": "Try guarded deep-color formats before accepting a link configuration."
+    }
+  },
+  "projects/Generic/patches/linux/linux-9995-nvidia-rtx5090-fbdev-flip-deadlock.patch": {
+    "owner": "Prevent the RTX 5090 fbdev worker from blocking flip completion.",
+    "files": {
+      "drivers/gpu/drm/clients/drm_fbdev_helper.c": "Use the existing atomic plane and CRTC locks without the outer config mutex on RTX 5090."
+    }
+  },
+  "packages/graphics/nvidia-pascal-modeset/patches/nvidia-pascal-modeset-9016-static-hdr-displayport.patch": {
+    "owner": "Reuse the NVIDIA Pascal static HDR packet and deep-color validation on DP.",
+    "files": {
+      "kernel-open/nvidia-drm/nvidia-drm-connector.c": "Carry static HDR10 intent only on the confirmed DisplayPort route.",
+      "src/nvidia-modeset/include/nvkms-hdmi.h": "Carry static HDR10 intent only on the confirmed DisplayPort route.",
+      "src/nvidia-modeset/kapi/interface/nvkms-kapi.h": "Carry static HDR10 intent only on the confirmed DisplayPort route.",
+      "src/nvidia-modeset/kapi/src/nvkms-kapi.c": "Carry static HDR10 intent only on the confirmed DisplayPort route.",
+      "src/nvidia-modeset/src/nvkms-flip.c": "Carry static HDR10 intent only on the confirmed DisplayPort route.",
+      "src/nvidia-modeset/src/nvkms-hdmi.c": "Carry static HDR10 intent only on the confirmed DisplayPort route.",
+      "src/nvidia-modeset/src/nvkms-modeset.c": "Carry static HDR10 intent only on the confirmed DisplayPort route."
+    }
+  },
+  "packages/graphics/nvidia-pascal-modeset/patches/nvidia-pascal-modeset-9017-displayport-hdr10-link-check.patch": {
+    "owner": "Check the qualified DisplayPort link before accepting guarded HDR10.",
+    "files": {
+      "src/nvidia-modeset/src/nvkms-hdmi.c": "Require the sink VSC extended colorimetry capability for guarded DP HDR10.",
+      "src/common/displayport/src/dp_connectorimpl.cpp": "Use the HDMI TMDS character clock for 4:2:2 at the converter boundary, as in R620."
+    }
+  },
+  "packages/graphics/nvidia-open-kernel-modules/patches/nvidia-open-kernel-modules-9018-displayport-hdr10-link-check.patch": {
+    "owner": "Check the qualified DisplayPort link before accepting guarded HDR10.",
+    "files": {
+      "src/nvidia-modeset/src/nvkms-hdmi.c": "Require the sink VSC extended colorimetry capability for guarded DP HDR10."
+    }
+  },
+  "packages/graphics/nvidia-open-kernel-modules/patches/nvidia-open-kernel-modules-9019-rtx5090-cp-flip-deadlock.patch": {
+    "owner": "Prevent the RTX 5090 NVIDIA protection worker from blocking flip completion.",
+    "files": {
+      "kernel-open/nvidia-drm/nvidia-drm-drv.c": "Wait for the connection lock with the global mutex free and retry pending protection work if needed."
+    }
+  },
+  "packages/graphics/nvidia-open-kernel-modules/patches/nvidia-open-kernel-modules-9020-tv-led-fixed-refresh.patch": {
+    "owner": "Keep fixed UHD60 TV-led tunnels on fixed HDMI timing.",
+    "files": {
+      "src/nvidia-modeset/kapi/src/nvkms-kapi.c": "Exclude variable timing for the exact TV-led packet at fixed 59.94/60 Hz."
+    }
+  },
+  "packages/graphics/nvidia-open-kernel-modules/patches/nvidia-open-kernel-modules-9021-tv-led-underscan.patch": {
+    "owner": "Signal full-raster TV-led video on HDMI.",
+    "files": {
+      "src/nvidia-modeset/src/nvkms-hdmi.c": "Request underscan for the modern TV-led VSIF without changing the image."
+    }
+  },
+  "packages/mediacenter/kodi/cb1-v2/0134-refresh-subtitles-while-paused.patch": {
+    "owner": "Refresh subtitles at presentation while preserving CB1 subtitle clocks.",
+    "files": {
+      "xbmc/cores/VideoPlayer/MediaPipelineWebOS.cpp": "Use the shared overlay renderer for WebOS.",
+      "xbmc/cores/VideoPlayer/MediaPipelineWebOS.h": "Remove the old WebOS overlay queue and duplicate subtitle settings.",
+      "xbmc/cores/VideoPlayer/VideoPlayer.cpp": "Give RenderManager the overlay container and invalidate subtitle presentation on seek.",
+      "xbmc/cores/VideoPlayer/VideoPlayerVideo.cpp": "Select overlays at presentation instead of decoded-frame submission.",
+      "xbmc/cores/VideoPlayer/VideoPlayerVideo.h": "Share subtitle settings with RenderManager.",
+      "xbmc/cores/VideoPlayer/VideoPlayerWebOS.cpp": "Use the shared overlay owner in both WebOS player configurations.",
+      "xbmc/cores/VideoPlayer/VideoRenderers/OverlayRenderer.cpp": "Select at the current subtitle clock and compare the presented overlay selection across queue slots.",
+      "xbmc/cores/VideoPlayer/VideoRenderers/OverlayRenderer.h": "Own shared subtitle settings and weak references to the last displayed selection.",
+      "xbmc/cores/VideoPlayer/VideoRenderers/RenderManager.cpp": "Refresh overlays at the presented timestamp and discard pre-seek subtitle state.",
+      "xbmc/cores/VideoPlayer/VideoRenderers/RenderManager.h": "Share subtitle controls and track whether the selected frame has a usable presentation time.",
+      "xbmc/cores/VideoPlayer/test/CMakeLists.txt": "Register the subtitle overlay test fixture.",
+      "xbmc/cores/VideoPlayer/test/TestOverlayRenderer.cpp": "Exercise pause, timing, forced captions, and bitmap groups."
+    }
+  },
+  "packages/mediacenter/kodi/cb1-v2/0135-keep-audio-device-open-while-paused.patch": {
+    "owner": "Keep the audio device open during an active pause when keep-alive is enabled.",
+    "files": {
+      "xbmc/cores/AudioEngine/Engines/ActiveAE/ActiveAE.cpp": "Preserve pause on reconfigure and notify the sink on resume.",
+      "xbmc/cores/AudioEngine/Engines/ActiveAE/ActiveAESink.cpp": "Honor Off during pause and keep the normal stop timeout.",
+      "xbmc/cores/AudioEngine/Engines/ActiveAE/ActiveAESink.h": "Track a pause independently of streaming."
+    }
+  },
+  "packages/graphics/nvidia-open-kernel-modules/patches/nvidia-open-kernel-modules-9022-lldv-effective-plane-opacity.patch": {
+    "owner": "Check effective LLDV plane opacity on NVIDIA.",
+    "files": {
+      "kernel-open/nvidia-drm/nvidia-drm-connector.c": "Require opaque alpha only on planes exposing an alpha property."
+    }
   }
 }

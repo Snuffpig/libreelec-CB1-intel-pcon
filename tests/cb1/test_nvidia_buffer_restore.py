@@ -19,6 +19,7 @@ class NvidiaBufferRestore(unittest.TestCase):
         ordinary = ordinary[:ordinary.index('    if (!submitted)')]
         ordinary = ordinary[ordinary.index('{') + 1:].replace('return;', 'return false;') + '\nreturn submitted;'
         hdr = present.split('  if (m_hdrConversion)\n', 1)[1]
+        packed422 = re.search(r'const bool packed422 = [^;]+;', hdr).group()
         hdr = hdr[hdr.index('        auto drm ='):hdr.index('      }\n      else if (asynchronous')]
         end = body(context, 'bool CWinSystemGbmGLESContext::EndDVBridge(')
         captured = body(end, 'if (m_dvState.Captured())')
@@ -26,10 +27,16 @@ class NvidiaBufferRestore(unittest.TestCase):
         signature = re.search(r'bool FlipDVBridgePage\([^;]+;', header).group()
         program = r'''
 #include <cassert>
+#include <functional>
 #include <cstdint>
 #include <memory>
 #include <queue>
 #include "cores/VideoPlayer/CB1ToneCurveRoute.h"
+#include "windowing/gbm/SDROutputGamut.h"
+using KODI::WINDOWING::GBM::SDRHDMIAMDGuard;
+using KODI::WINDOWING::GBM::SDRHDMIExactDepth;
+using KODI::WINDOWING::GBM::SDRHDMIYcbcr;
+using KODI::WINDOWING::GBM::SDRHDMIColorFormatName;
 #include <string_view>
 #include <optional>
 #include <vector>
@@ -51,6 +58,7 @@ struct CResolutionUtils {static bool IsCB1RefreshRate(double){return true;}};
 struct DRM {virtual ~DRM()=default;};
 inline constexpr int QUIRK_AMD_HDR10_HDMI_AUTO_FORMAT = 4;
 struct CDRMAtomic:DRM {
+ bool StableDPHDR10Rejected() const { return false; }
  bool HasQuirk(int)const{return false;}
  struct Connector {std::string_view GetType()const{return "HDMI-A";}
   bool strict=false;bool SupportsProperty(const char* name){return strict && std::string_view(name)=="DVBRIDGE_HDR10_DEEP_COLOR";}
@@ -110,6 +118,7 @@ bool BetaExtensiveDiagnosticsEnabled(){return false;}
 template<class... T>bool DiagnosticLog(T...){return false;}
 struct PlaybackNotification{static void OrdinaryOutputAccepted(bool){}};}
 struct Window {
+ bool m_dvActivating=false;
  std::shared_ptr<const VideoPicture> m_deferredOrdinaryPicture;
  enum class OrdinaryDraw { Deferred, Awaiting, Attempted, Drawn };
  OrdinaryDraw m_deferredOrdinaryDraw=OrdinaryDraw::Deferred;
@@ -119,7 +128,9 @@ struct Window {
  std::shared_ptr<DRM> m_DRM=std::make_shared<CDRMAtomic>();
  std::shared_ptr<Surface> m_GBM=std::make_shared<Surface>();
  CDVBridgeState m_dvState;bool m_dvStopPending=false,m_sdrConversion=false;
- struct {struct {struct {int gamut=DVBRIDGE_GAMUT_BT709;}sdr;}policy;}m_dvSelection;
+ struct {struct {struct {int gamut=DVBRIDGE_GAMUT_BT709;}sdr;}policy;unsigned hdr10Reference42212{};}m_dvSelection;
+ unsigned SDRHDMIOutputFormat(bool)const{return 0;}
+ uint64_t NativeSDRHDMIFormatGuard(unsigned format)const{assert(!format);return 0;}
  bool SDRBT2020DeepColorSupported()const{return false;}
  bool m_convertedSDRYuv422=false;
  std::optional<uint64_t> ConvertedSDRBT2020Yuv422()const{assert(false);return {};}
@@ -130,7 +141,8 @@ struct Window {
    bool Captured(){return captured;}
    std::optional<uint64_t> Before(const char*)const{assert(false);return {};}
    bool Stage(CDRMAtomic&,bool,std::optional<uint64_t>,std::optional<uint64_t> colorFormat,
-              std::optional<uint64_t> wideSDRMaxBpc){
+              std::optional<uint64_t> wideSDRMaxBpc,uint64_t wideSDRGuard,uint64_t nativeGuard){
+     assert(wideSDRGuard==1 && !nativeGuard);
      ++staged;
      assert(!wideSDRMaxBpc && "legacy transport must not assert the AMD guard");
      return !colorFormat;}
@@ -176,10 +188,14 @@ struct Window {
  bool HDR(std::shared_ptr<gbm_bo> carrier={}){bool presented=false,asynchronous=false;
    // This fixture exercises the circuit without a curve.
    constexpr bool signalChange=false,guardedCurve=false,authoredHDR10=false;
+   @PACKED_422@
    constexpr int gamut=DVBRIDGE_GAMUT_BT709;
+   constexpr unsigned sdrFormat=0;
+   constexpr unsigned sdrDepth=SDRHDMIExactDepth(sdrFormat);
+   constexpr bool sdrYcbcr=SDRHDMIYcbcr(sdrFormat);
    std::optional<int> m_sdrSignal;
    [[maybe_unused]] bool signalRejected=false;
-   struct {int hdr10plus=0,informationGeneration=1;bool hdr10plusAccepted=false,requireHDR10Plus=false;Source identity{};double hdr10plusSourcePts{};}submitted;
+   struct {int hdr10plus=0,informationGeneration=1;bool hdr10plusAccepted=false,requireHDR10Plus=false;Source identity{};double hdr10plusSourcePts{};unsigned hdr10LinkBits{};}submitted;
    @HDR@
    return presented;
  }
@@ -257,7 +273,7 @@ int main(){
             'ADOPT': body(surface, 'gbm_bo* CGBMUtils::CGBMDevice::CGBMSurface::AdoptTransactionalBuffer('),
             'COMPLETE': body(surface, 'void CGBMUtils::CGBMDevice::CGBMSurface::CompleteTransactionalBuffer('),
             'END': body(surface, 'void CGBMUtils::CGBMDevice::CGBMSurface::EndTransactionalMode('),
-            'SIGNATURE': signature, 'ORDINARY': ordinary, 'HDR': hdr,
+            'SIGNATURE': signature, 'ORDINARY': ordinary, 'HDR': hdr, 'PACKED_422': packed422,
             'IMMEDIATE': immediate,
             'TRACK': body(context, 'void CWinSystemGbmGLESContext::TrackCB1VideoPage('),
             'TRANSPORT': body(context, 'bool CWinSystemGbmGLESContext::StageTransportPreferences('),

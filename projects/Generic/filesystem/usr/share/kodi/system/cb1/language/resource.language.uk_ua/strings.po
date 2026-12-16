@@ -248,8 +248,8 @@ msgid "Playback mode"
 msgstr "Режим відтворення"
 
 msgctxt "#40864"
-msgid "Disable TV dynamic tone mapping"
-msgstr "Вимкнути динамічне тональне відображення ТБ"
+msgid "Turn off TV tone mapping"
+msgstr "Вимкнути тональне відображення ТБ"
 
 msgctxt "#40865"
 msgid "HDR10 default playback"
@@ -808,8 +808,8 @@ msgid "SDR output gamut"
 msgstr "Колірне охоплення виводу SDR"
 
 msgctxt "#41271"
-msgid "Choose the colour gamut for SDR video playback. Auto preserves supported native SDR and uses BT.709 for SDR conversion."
-msgstr "Виберіть колірне охоплення для відтворення SDR-відео. Авто зберігає підтримуваний нативний SDR і використовує BT.709 для перетворення в SDR."
+msgid "Choose the colour gamut for SDR output. Auto follows the source gamut, including during conversion to SDR. If BT.2020 is unavailable, the output uses BT.709."
+msgstr "Автоматичний режим зберігає колірне охоплення джерела навіть під час перетворення в SDR. Якщо BT.2020 недоступний, використовується BT.709."
 
 msgctxt "#41272"
 msgid "BT.709"
@@ -1798,3 +1798,31 @@ msgstr "Відтінки сірого"
 msgctxt "#42656"
 msgid "SDR Native"
 msgstr "SDR Нативний"
+
+msgctxt "#43844"
+msgid "Circuit defaults"
+msgstr "Типові налаштування контуру"
+
+msgctxt "#43875"
+msgid "Profile"
+msgstr "Профіль"
+
+msgctxt "#43876"
+msgid "GPU load"
+msgstr "Навантаження GPU"
+
+msgctxt "#43852"
+msgid "Video output formats"
+msgstr "Формати відеовиходу"
+
+msgctxt "#43857"
+msgid "Dolby Vision Master Reference format"
+msgstr "Формат Dolby Vision Master Reference"
+
+msgctxt "#43900"
+msgid "Kodi menu output"
+msgstr "Виведення меню Kodi"
+
+msgctxt "#43921"
+msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
+msgstr "Dolby Vision LLDV 4:2:2 12 біт (експериментально)"

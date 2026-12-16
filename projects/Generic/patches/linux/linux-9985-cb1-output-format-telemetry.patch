@@ -12,15 +12,14 @@ modeset selection or atomic validation.
 
 --- a/drivers/gpu/drm/i915/display/intel_display_types.h
 +++ b/drivers/gpu/drm/i915/display/intel_display_types.h
-@@ -531,6 +531,8 @@
- 	struct drm_property *dv_lab_property;
- 	struct drm_property *lldv_format_property;
- 	struct drm_property *dv_hdr10_property;
+@@ -528,5 +528,7 @@
+ struct intel_connector {
+ 	struct drm_connector base;
 +	struct drm_property *cb1_output_format_property;
 +	struct drm_property *cb1_output_bpc_property;
- 	/* Diagnostics only: no influence on DV admission or recovery. */
- 	struct ratelimit_state dv_log_limit;
- 	/*
+ 	/* Private experimental property; gated by enable_dv_lab. */
+ 	struct drm_property *dv_lab_property;
+ 	struct drm_property *lldv_format_property;
 --- a/drivers/gpu/drm/i915/display/intel_display.h
 +++ b/drivers/gpu/drm/i915/display/intel_display.h
 @@ -524,4 +524,9 @@

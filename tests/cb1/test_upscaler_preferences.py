@@ -81,7 +81,8 @@ int main()
                 self.assertIn("!m_dvRequested && KODI::VIDEO::UPSCALER::Enlarges(", filters)
                 self.assertIn("KODI::VIDEO::UPSCALER::Get(requested)", filters)
                 hook_start=render.index("const int preset =")
-                hook_end=render.index(f"RenderShaderUpscaler({index}, method, rule)", hook_start)
+                call_args = ", rejected" if backend == "GLES" else ""
+                hook_end=render.index(f"RenderShaderUpscaler({index}, method, rule{call_args})", hook_start)
                 dispatch=render[hook_start:hook_end]
                 self.assertNotIn("ProcessingTweaksActive()", dispatch)
                 self.assertIn("KODI::VIDEO::UPSCALER::Get(", dispatch)
@@ -102,7 +103,7 @@ int main()
         for preset in ("VS_SCALINGMETHOD_FSRCNNX", "VS_SCALINGMETHOD_ANIME4K"):
             self.assertIn(preset, self.option_filler())
         renderer = (TREE / "xbmc/cores/VideoPlayer/VideoRenderers/LinuxRendererGLES.cpp").read_text()
-        self.assertIn("RenderShaderUpscaler(index, method, rule)", renderer)
+        self.assertIn("RenderShaderUpscaler(index, method, rule, rejected)", renderer)
 
     def test_rcas_is_a_separate_preset(self):
         self.assertIn("VS_SCALINGMETHOD_FSR1_RCAS", self.option_filler())
@@ -175,9 +176,9 @@ std::optional<int> ConfiguredFilter(const CSettings& settings, const char* id)
 }
 int main() {
   using namespace KODI::VIDEO::UPSCALER;
-  const std::array<int, 19> nativeIds{-1,16,0,1,2,3,4,5,6,7,8,9,17,18,19,22,20,21,25};
-  const std::array<int, 19> nativeLabels{41301,16316,16301,16302,16303,16314,16321,16326,
-      16330,16304,16315,16305,16323,16322,41306,41309,41307,41308,41314};
+  const std::array<int, 20> nativeIds{-1,16,0,1,2,3,4,5,6,7,8,9,17,18,19,22,20,21,25,26};
+  const std::array<int, 20> nativeLabels{41301,16316,16301,16302,16303,16314,16321,16326,
+      16330,16304,16315,16305,16323,16322,41306,41309,41307,41308,41314,41370};
   IntegerSettingOptions options;
   int stored=EXTERNAL_FIRST;
   FillOptions({}, options, stored);
@@ -191,6 +192,7 @@ int main() {
   assert(!ConfiguredFilter({EXTERNAL_LAST}, AT_LEAST_1080P));
   assert(ConfiguredFilter({KODI_DEFAULT}, AT_LEAST_1080P) == KODI_DEFAULT);
   assert(ConfiguredFilter({VS_SCALINGMETHOD_FSR1}, AT_LEAST_1080P) == VS_SCALINGMETHOD_FSR1);
+  assert(ConfiguredFilter({VS_SCALINGMETHOD_ARTCNN}, AT_LEAST_1080P) == VS_SCALINGMETHOD_ARTCNN);
   const auto native = options;
   slots[0] = {"Example A", 1};
   stored = EXTERNAL_FIRST; options.clear(); FillOptions({}, options, stored);

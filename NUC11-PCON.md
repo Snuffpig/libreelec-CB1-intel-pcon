@@ -1,6 +1,6 @@
 # Intel NUC 11 / DP-to-HDMI PCON Fork of LibreELEC CB1
 
-This is a dedicated fork of [CroqueMr/libreelec-CB1](https://github.com/CroqueMr/libreelec-CB1) (currently based on **`R2.1.0`**) maintaining DisplayPort-to-HDMI protocol converter (PCON) support for Intel Gen11+ / Gen12 systems.
+This is a dedicated fork of [CroqueMr/libreelec-CB1](https://github.com/CroqueMr/libreelec-CB1) (currently based on **`R2.2.0`**) maintaining DisplayPort-to-HDMI protocol converter (PCON) support for Intel Gen11+ / Gen12 systems.
 
 ## What this fork adds
 
@@ -17,11 +17,12 @@ This is a dedicated fork of [CroqueMr/libreelec-CB1](https://github.com/CroqueMr
 6. **Read-Only Wire Telemetry (`CroqueMr/libreelec-CB1#340`, `CroqueMr/xbmc#117`)**
    * `linux-9985-cb1-output-format-telemetry.patch`, `nvidia-open-kernel-modules-9012-cb1-output-format.patch`, `nvidia-pascal-modeset-9011-cb1-output-format.patch`: expose read-only `CB1_OUTPUT_FORMAT` and `CB1_OUTPUT_BPC` connector properties.
    * `kodi-9997-wire-output-telemetry-and-scantype.patch`: wires the kernel output telemetry properties, scan type, and universal `Signal` (`SDR / BT.709`, `SDR / BT.2020`, `HLG / BT.2020`, `PQ / BT.2020`) into Kodi's PlayerProcessInfo / OSD.
-7. **Pending Upstream Kodi Fixes (`kodi-9994`, `kodi-9992`)**
-   * `kodi-9994-fix-native-dv-kernel-mode-parity.patch` ([`CroqueMr/libreelec-CB1#528`](https://github.com/CroqueMr/libreelec-CB1/pull/528), overlay `cb1-v2/0143`, replacing `CroqueMr/xbmc#167`): matches `SupportsNativeDVOutput()` on `Backend::KERNEL` to the kernel's `1920x1080` / `3840x2160` rule, keeps `m_dvCapabilities.nativeDV` synced across mode changes, and uses current-mode `caps.nativeDV` for in-playback Quick Select menus so 720p modes grey out Dolby Vision instead of hitting `-EINVAL`. The patch has the same shape as the submitted overlay (`SupportsKernelNativeDVMode()` and `RefreshNativeDVCapability()`).
-   * `kodi-9992-fix-ordinary-sdr-colorimetry-restore.patch` ([`CroqueMr/libreelec-CB1#529`](https://github.com/CroqueMr/libreelec-CB1/pull/529), overlay `cb1-v2/0144`, replacing `CroqueMr/xbmc#170`): passes `picture != nullptr` as `nativeSDRShader` in `PrepareOrdinaryDVOutput()` across both GLES and GL GBM contexts so returning from DV or HDR10 conversion to ordinary SDR preserves `m_nativeSDRVideo` and restores `SDR BT.709` (`DV.SDROutputGamut` / `DV.SignalIntent`) cleanly.
+7. **GBM presentation latency** (`kodi-9998-gbm-display-latency.patch`)
+   * Backports [Kodi PR #31270](https://github.com/xbmc/xbmc/pull/31270) at [92ee3fef4d](https://github.com/xbmc/xbmc/commit/92ee3fef4d6cb1f23cc7a182f73628425c5c7d3c) to CB1's Kodi tree. The estimate allows one refresh for blocking flips and two for nonblocking flips. When a recent vblank timestamp is available, Kodi subtracts the elapsed part of the refresh.
+   * This affects GBM playback independently of the PCON board gate. On an active GBM display, `videoscreen.noofbuffers` no longer changes this estimate. Existing `<latency><delay>` offsets in `advancedsettings.xml` still apply. Recheck any offset used to compensate for early video.
+8. **R2.2.0 integration**
+   * CB1 now includes the native DV mode checks and SDR colour restoration fixes, so this fork drops `kodi-9994` and `kodi-9992`. The `kodi-9996` build fix resolves the generated DVBridge shader header.
    * **Dropped in `R2.1.0-pcon4`:** `kodi-9995` (DV-to-HDR10 Basic overlay stutter, `CroqueMr/xbmc#157`) and `kodi-9993` (stale HDR10 metadata after a rejected DV switch, `CroqueMr/xbmc#168`). Tested on nuc11 without them: the overlay stutter no longer occurs on R2.1.0, and CB1's own R2.x rollback for a rejected DV switch restores the previous output cleanly, so both PRs were closed.
-   * **When to drop:** remove a patch (file and its entry in the `post_unpack()` loop in `packages/mediacenter/kodi/package.mk`, which applies them with `--fuzz=0` after the CB1 `cb1-v2` overlays) once CB1 carries its fix, either as a `cb1-v2` overlay (`0143` for `kodi-9994`, `0144` for `kodi-9992`) or in `CB1_KODI_SOURCE_COMMIT`. Left in place after that, `patch` fails on the already-applied fix and stops the build.
 
 ## Verified hardware and support policy
 
@@ -95,4 +96,4 @@ These come from a long debugging session on a NUC 11 + PS185 + Bravia 7 + Q990F 
 
 **Developed by CroqueMr** (Copyright © 2026 CroqueMr).
 
-The prebuilt `R2.1.0-pcon*` distribution images (`.tar` and `.img.gz`) bundle the unmodified **CB1 NScale** and **CB1 NScale Fast** runtime files under `/usr/share/cb1/external-upscalers/` (including `LICENSE`, `NOTICE.md`, and `PORTING.md`) extracted from the official `CroqueMr/libreelec-CB1` `R2.1.0` release. These model files are licensed under [CC BY-ND 4.0](https://creativecommons.org/licenses/by-nd/4.0/) with the additional technical porting permission in `PORTING.md`, and are kept outside this Git repository.
+The prebuilt `R2.2.0-pcon*` distribution images (`.tar` and `.img.gz`) bundle the unmodified **CB1 NScale** and **CB1 NScale Fast** runtime files under `/usr/share/cb1/external-upscalers/` (including `LICENSE`, `NOTICE.md`, and `PORTING.md`) extracted from the official `CroqueMr/libreelec-CB1` `R2.2.0` release. These model files are licensed under [CC BY-ND 4.0](https://creativecommons.org/licenses/by-nd/4.0/) with the additional technical porting permission in `PORTING.md`, and are kept outside this Git repository.

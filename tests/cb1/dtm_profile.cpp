@@ -14,17 +14,24 @@ int main(int argc, char** argv)
   for (const auto& choice : PLAYBACK_CHOICES)
   {
     assert(FindPlaybackChoice(choice.source, choice.output, choice.method) == &choice);
-    if (VisibleCurve(choice.circuit)) ++active;
-    else if (choice.adaptive) ++adaptive;
+    if (const auto circuit = VisibleCurve(choice.circuit))
+    {
+      ++active;
+      if (*circuit >= CurveCircuit::SdrToLldv)
+      {
+        assert(ChoiceTransport(choice) == DVBRIDGE::OutputTransport::LLDV);
+        ++converted;
+      }
+    }
     else
     {
-      assert(!choice.circuit && ChoiceTransport(choice) == DVBRIDGE::OutputTransport::LLDV);
-      ++converted;
+      assert(choice.adaptive && !choice.circuit);
+      ++adaptive;
     }
   }
-  assert(PLAYBACK_CHOICES.size() == 28 && active == 22 && converted == 4 && adaptive == 2);
-  assert(PlaybackChoices(CurveSource::Sdr, true).size() == 5);
-  assert(PlaybackChoices(CurveSource::Sdr, false).size() == 4);
+  assert(PLAYBACK_CHOICES.size() == 27 && active == 25 && converted == 4 && adaptive == 2);
+  assert(PlaybackChoices(CurveSource::Sdr, true).size() == 4);
+  assert(PlaybackChoices(CurveSource::Sdr, false).size() == 3);
   assert(!PlaybackCurve(CurveSource::Sdr, 1));
   assert(PlaybackCurve(CurveSource::Sdr, 2) == CurveCircuit::SdrExpansionDv);
   assert(PlaybackCurve(CurveSource::Sdr, 7) == CurveCircuit::SdrToHdr10);
@@ -38,7 +45,7 @@ int main(int argc, char** argv)
   assert(static_cast<size_t>(CurveCircuit::HlgNative) == 14);
   assert(static_cast<size_t>(CurveCircuit::Hdr10PlusKodiDefault) == 15);
   assert(static_cast<size_t>(CurveCircuit::DvKodiDefault) == 16);
-  static_assert(CIRCUITS.size() == 24);
+  static_assert(CIRCUITS.size() == 28);
   static_assert(static_cast<size_t>(CurveCircuit::Hdr10ToDv) == 17);
   static_assert(static_cast<size_t>(CurveCircuit::HlgToDv) == 18);
   static_assert(static_cast<size_t>(CurveCircuit::Hdr10PlusToDv) == 19);
@@ -46,12 +53,13 @@ int main(int argc, char** argv)
   static_assert(static_cast<size_t>(CurveCircuit::DvToHdr10Plus) == 21);
   static_assert(static_cast<size_t>(CurveCircuit::SdrExpansionHdr10) == 22);
   static_assert(static_cast<size_t>(CurveCircuit::SdrExpansionDv) == 23);
-  constexpr std::array<std::string_view, 24> persistedKeys{
+  constexpr std::array<std::string_view, 28> persistedKeys{
     "sdr-rendering", "sdr-hdr10", "hdr10-sdr", "hdr10-rendering", "dv-sdr", "dv-hdr10",
     "dv-hdr10-calibrated", "dv-lldv", "hlg-sdr", "hdr10plus-sdr", "dv-dv-reference",
     "dv-dv-master", "sdr-default", "hdr10-native", "hlg-native", "hdr10plus-kodi-default",
     "dv-kodi-default", "hdr10-dv", "hlg-dv", "hdr10plus-dv", "hdr10plus-native",
-    "dv-hdr10plus", "sdr-expanded-hdr10", "sdr-expanded-dv"};
+    "dv-hdr10plus", "sdr-expanded-hdr10", "sdr-expanded-dv", "sdr-lldv-rendering",
+    "hdr10-lldv-rendering", "hdr10plus-lldv-rendering", "hlg-lldv-rendering"};
   for (size_t i = 0; i < persistedKeys.size(); ++i)
   {
     assert(CIRCUITS[i].circuit == static_cast<CurveCircuit>(i));
@@ -70,7 +78,9 @@ int main(int argc, char** argv)
   assert(std::string(Describe(CurveCircuit::HlgNative)->key) == "hlg-native");
   assert(IsNativeCurveCircuit(CurveCircuit::SdrDefault));
   assert(!IsNativeCurveCircuit(CurveCircuit::SdrRendering));
-  assert(PlaybackCurve(CurveSource::Sdr, 6) == CurveCircuit::SdrRendering);
+  assert(RetiredPlaybackCircuit(CurveCircuit::SdrRendering));
+  assert(PlaybackCurve(CurveSource::Sdr, 6) == CurveCircuit::SdrDefault);
+  assert(ManagedCircuit(Route::SdrToSdr) == CurveCircuit::SdrDefault);
   assert(PlaybackCurve(CurveSource::Hdr10, 6) == CurveCircuit::Hdr10ToSdr);
   assert(PlaybackCurve(CurveSource::Dv, 1, 0) == CurveCircuit::DvToHdr10);
   assert(PlaybackCurve(CurveSource::Dv, 1, 1) == CurveCircuit::DvToHdr10Calibrated);
@@ -213,7 +223,8 @@ int main(int argc, char** argv)
   })";
   const Library old(migrated);
   assert(old.Read(snapshot));
-  assert(snapshot.Assigned(CurveCircuit::SdrRendering)->id == 14);
+  assert(!snapshot.Assigned(CurveCircuit::SdrRendering));
+  assert(snapshot.Assigned(CurveCircuit::SdrDefault)->id == 14);
   assert(snapshot.Assigned(CurveCircuit::SdrToHdr10)->id == 12);
   assert(snapshot.Assigned(CurveCircuit::Hdr10ToSdr)->id == 17);
   assert(snapshot.Assigned(CurveCircuit::Hdr10Native)->id == 18);
@@ -228,7 +239,7 @@ int main(int argc, char** argv)
   assert(old.Assign(CurveCircuit::DvToDvMaster, 18) == Result::Ok);
   assert(old.Read(snapshot));
   assert(snapshot.Assigned(CurveCircuit::DvToDvMaster)->id == 18);
-  assert(!snapshot.Assigned(CurveCircuit::SdrDefault));
+  assert(snapshot.Assigned(CurveCircuit::SdrDefault)->id == 14);
   assert(snapshot.Assigned(CurveCircuit::Hdr10Native)->id == 18);
   assert(old.Assign(CurveCircuit::SdrDefault, 14) == Result::Ok);
   assert(old.Assign(CurveCircuit::Hdr10Native, 18) == Result::Ok);
@@ -264,6 +275,22 @@ int main(int argc, char** argv)
   assert(snapshot.Assigned(CurveCircuit::SdrExpansionDv)->id == dvExpansion.id);
   std::ifstream(migrated) >> saved;
   assert(saved.at("assignments").at("sdr-hdr10") == 12);
+  assert(saved.at("assignments").at("sdr-default") == 14);
+  assert(!saved.at("assignments").contains("sdr-rendering"));
+  auto migratedSdr = saved;
+  auto& legacySdr = migratedSdr.at("assignments");
+  legacySdr.erase("sdr-default");
+  legacySdr["sdr-rendering"] = uint64_t{14};
+  Snapshot sdrOnly;
+  assert(detail::Decode(migratedSdr, sdrOnly));
+  assert(sdrOnly.Assigned(CurveCircuit::SdrDefault)->id == 14);
+  assert(!sdrOnly.Assigned(CurveCircuit::SdrRendering));
+  legacySdr["sdr-default"] = uint64_t{0};
+  Snapshot keepDisabled;
+  assert(detail::Decode(migratedSdr, keepDisabled));
+  assert(!keepDisabled.Assigned(CurveCircuit::SdrDefault));
+  assert(keepDisabled.Find(14));
+  assert(old.Assign(CurveCircuit::SdrRendering, 14) == Result::Invalid);
   assert(!saved.at("assignments").contains("sdr-expanded-hdr10"));
   assert(saved.at("assignments").at("sdr-expanded-dv") == dvExpansion.id);
   assert(Library(migrated).Read(snapshot));

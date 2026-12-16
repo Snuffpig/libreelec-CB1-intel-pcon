@@ -159,7 +159,9 @@ struct CDVBridgeGLES {
  float m_pendingCurveTarget{};
  unsigned m_hdr10plusSubmits=0,m_pendingHDR10Fallback=6;std::array<double,4>m_hdr10plusLight{};
  @MEMBER@
+ std::unique_ptr<int> m_studioGpuPreview;
  void ClearFELPrefetch(){}
+ void FinishStudioAnalyzer(bool accepted){assert(!accepted);}
  void Summary(const char*);void CountPresentation(bool,uint64_t=0,uint64_t=0);void BeginDiagnosticStream(uint64_t);
  void Reset();void Cancel();~CDVBridgeGLES();
 };
@@ -742,6 +744,7 @@ enum RESOLUTION {RES_DESKTOP};
 struct CDisplaySettings {static CDisplaySettings& GetInstance() {static CDisplaySettings value; return value;}
  RESOLUTION_INFO GetResolutionInfo(RESOLUTION) {return {};}};
 struct Connector {bool HasPropertyInventory() const {return true;}
+  bool SupportsHDR10PlusOutput() const {return false;}
   bool SupportsProperty(const char*) const {return false;}
   std::optional<uint64_t> GetPropertyValue(const char*) const {return 0;}
   unsigned GetId() const {return 42;}};
@@ -803,6 +806,8 @@ struct CWinSystemGbmGLESContext:CWinSystemGbm,CRenderSystemGLES {
   struct Gfx {void SetStereoMode(RenderStereoMode) {}};
   Gfx GetGfxContext() {return {};}
   bool CreateNewWindow(const char*,bool,RESOLUTION_INFO&) {return true;}
+  bool leaveMenu=true;
+  bool LeaveGuiOutputForModeset() {return leaveMenu;}
   bool SetFullScreen(bool,RESOLUTION_INFO&,bool);
   void RefreshDVOutputCapabilities();
   void RefreshHDR10LinkDepth() {}
@@ -814,6 +819,10 @@ int main() {
   assert(!w.m_dvCapabilities.nativeDV && w.m_dvAvailableNativeDV);
   assert(w.m_nativeSDRCapabilityRevision==1);
   RESOLUTION_INFO film; film.rate=24000.0/1001;
+  w.leaveMenu=false;
+  assert(!w.SetFullScreen(true,film,false));
+  assert(w.m_DRM->rate==120 && w.m_nativeSDRCapabilityRevision==1);
+  w.leaveMenu=true;
   assert(w.SetFullScreen(true,film,false));
   assert(w.m_DRM->rate<24 && w.m_dvCapabilities.nativeDV);
   assert(w.m_nativeSDRCapabilityRevision==2);

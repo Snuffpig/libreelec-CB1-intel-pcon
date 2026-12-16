@@ -248,8 +248,8 @@ msgid "Playback mode"
 msgstr "Lejátszási mód"
 
 msgctxt "#40864"
-msgid "Disable TV dynamic tone mapping"
-msgstr "TV dinamikus tónusleképezésének kikapcsolása"
+msgid "Turn off TV tone mapping"
+msgstr "Kapcsold ki a tévé tónusleképezését"
 
 msgctxt "#40865"
 msgid "HDR10 default playback"
@@ -808,8 +808,8 @@ msgid "SDR output gamut"
 msgstr "SDR-kimenet színgamutja"
 
 msgctxt "#41271"
-msgid "Choose the colour gamut for SDR video playback. Auto preserves supported native SDR and uses BT.709 for SDR conversion."
-msgstr "Válaszd ki az SDR-videók lejátszásához használt színgamutot. Az Automatikus megőrzi a támogatott natív SDR-t, és BT.709-et használ SDR-átalakításhoz."
+msgid "Choose the colour gamut for SDR output. Auto follows the source gamut, including during conversion to SDR. If BT.2020 is unavailable, the output uses BT.709."
+msgstr "Válaszd ki az SDR-kimenet színtartományát. Az automatikus mód a forrás színtartományát követi SDR-re alakításkor is. Ha a BT.2020 nem érhető el, a kimenet BT.709-et használ."
 
 msgctxt "#41272"
 msgid "BT.709"
@@ -1121,7 +1121,7 @@ msgstr "Felskálázás"
 
 msgctxt "#41519"
 msgid "Circuits"
-msgstr "Útvonalak"
+msgstr "Lejátszási lánc"
 
 msgctxt "#41520"
 msgid "Applies to this video only."
@@ -1853,7 +1853,7 @@ msgstr "Felskálázási szabály"
 
 msgctxt "#41347"
 msgid "Choose one rule for selecting the upscaler. Changes apply when the next video opens."
-msgstr "Válasszon egy szabályt a felskálázó kiválasztásához. A módosítás a következő videó megnyitásakor lép életbe."
+msgstr "Válassz egy szabályt a felskálázó kiválasztásához. A módosítás a következő videó megnyitásakor lép életbe."
 
 msgctxt "#41348"
 msgid "Same filter"
@@ -1914,3 +1914,31 @@ msgstr "Mastering csúcsérték alapján"
 msgctxt "#42734"
 msgid "Use fixed profile"
 msgstr "Fix profil használata"
+
+msgctxt "#43844"
+msgid "Circuit defaults"
+msgstr "A lejátszási lánc alapbeállításai"
+
+msgctxt "#43875"
+msgid "Profile"
+msgstr "Profil"
+
+msgctxt "#43876"
+msgid "GPU load"
+msgstr "GPU-terhelés"
+
+msgctxt "#43852"
+msgid "Video output formats"
+msgstr "Videokimeneti formátumok"
+
+msgctxt "#43857"
+msgid "Dolby Vision Master Reference format"
+msgstr "Dolby Vision Master Reference formátum"
+
+msgctxt "#43900"
+msgid "Kodi menu output"
+msgstr "Kodi menü kimenete"
+
+msgctxt "#43921"
+msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
+msgstr "Dolby Vision LLDV 4:2:2 12 bit (kísérleti)"

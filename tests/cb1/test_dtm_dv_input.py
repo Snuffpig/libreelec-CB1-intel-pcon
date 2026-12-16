@@ -143,7 +143,10 @@ void TestProjectorFallback()
             self.assertIn(f"PlaybackChoice{{CurveSource::{source_name}, {mode}, 0, 41130, CurveCircuit::{circuit}", registry)
         self.assertIn("HasCurveChoice(*sdrCircuit, preferences)", window)
         self.assertIn("authoredDV && m_hdrConversion && !m_sdrConversion", window)
-        self.assertIn("authoredDV && m_dvSelection.route == DVBRIDGE::OutputRoute::PlayerLed", window)
+        self.assertIn("playerLedCurveRequested = m_dvSelection.route == DVBRIDGE::OutputRoute::PlayerLed", window)
+        self.assertIn("(authoredDV || !layer.sourceInfo.profile)", window)
+        self.assertIn("policy.lldv_edid_generation == m_dvSelection.lldvEdidGeneration", window)
+        self.assertIn("HasCurveChoice(lldvCurve, preferences)", window)
 
     def test_rpu_and_fel_stay_on_the_original_render_path(self):
         code = read(WINDOW)
@@ -173,7 +176,7 @@ void TestProjectorFallback()
         ):
             self.assertTrue(statement in code, statement)
         runtime = read(RUNTIME)
-        self.assertTrue("ApplyCurvePoints(config, *curve, true)" in runtime)
+        self.assertTrue("ApplyCurvePoints(config, *curve, true, circuit, preferences.fixedTonePeak.nits)" in runtime)
         self.assertTrue("preferences.curveChoices[signature - CIRCUITS.data()]" in runtime)
 
     def test_single_correction_in_each_existing_variant(self):

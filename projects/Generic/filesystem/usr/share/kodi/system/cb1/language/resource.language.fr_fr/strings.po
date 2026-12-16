@@ -248,8 +248,8 @@ msgid "Playback mode"
 msgstr "Mode de lecture"
 
 msgctxt "#40864"
-msgid "Disable TV dynamic tone mapping"
-msgstr "Désactiver le mappage tonal dynamique du téléviseur"
+msgid "Turn off TV tone mapping"
+msgstr "Désactivez le tone mapping du téléviseur"
 
 msgctxt "#40865"
 msgid "HDR10 default playback"
@@ -345,7 +345,7 @@ msgstr " - Sortie Master Reference"
 
 msgctxt "#40917"
 msgid "Preferred TV-Led transport. Profile 5 remains direct IPT."
-msgstr "Transport piloté par le téléviseur préféré. Le profil 5 reste en IPT direct."
+msgstr "Format TV-Led préféré pour Master Reference. Le profil 5 reste en IPT direct."
 
 msgctxt "#40918"
 msgid "YCbCr"
@@ -812,8 +812,8 @@ msgid "SDR output gamut"
 msgstr "Gamut de sortie SDR"
 
 msgctxt "#41271"
-msgid "Choose the colour gamut for SDR video playback. Auto preserves supported native SDR and uses BT.709 for SDR conversion."
-msgstr "Choisissez le gamut pour la lecture vidéo SDR. Auto conserve le SDR natif pris en charge et utilise BT.709 pour la conversion SDR."
+msgid "Choose the colour gamut for SDR output. Auto follows the source gamut, including during conversion to SDR. If BT.2020 is unavailable, the output uses BT.709."
+msgstr "Le mode Auto suit le gamut de la source, y compris lors de la conversion en SDR. Si le BT.2020 est indisponible, la sortie utilise le BT.709."
 
 msgctxt "#41272"
 msgid "BT.709"
@@ -1918,3 +1918,155 @@ msgstr "Réglages du circuit"
 msgctxt "#43849"
 msgid "L2 skipped by profile"
 msgstr "L2 ignoré par le profil"
+
+msgctxt "#43875"
+msgid "Profile"
+msgstr "Profil"
+
+msgctxt "#43876"
+msgid "GPU load"
+msgstr "Charge GPU"
+
+msgctxt "#43877"
+msgid "Display target"
+msgstr "Cible écran"
+
+msgctxt "#43878"
+msgid "Enter a peak from 50 to 10,000 nits and a black level from 0 to 0.5 nits."
+msgstr "Saisissez un pic de 50 à 10 000 nits et un niveau de noir de 0 à 0,5 nit."
+
+msgctxt "#43879"
+msgid "Used for Dolby Vision LLDV and HDR10 LLDV Reference."
+msgstr "Utilisée pour Dolby Vision LLDV et HDR10 LLDV Reference."
+
+msgctxt "#43880"
+msgid "Peak luminance (nits)"
+msgstr "Pic lumineux (nits)"
+
+msgctxt "#43881"
+msgid "Black level (nits)"
+msgstr "Niveau de noir (nits)"
+
+msgctxt "#43882"
+msgid "Target gamut"
+msgstr "Gamut cible"
+
+msgctxt "#43883"
+msgid "Not configured"
+msgstr "Non renseignée"
+
+msgctxt "#43884"
+msgid "Edit display target"
+msgstr "Modifier la cible écran"
+
+msgctxt "#43885"
+msgid "Stop playback before editing the display target."
+msgstr "Arrêtez la lecture pour modifier la cible écran."
+
+msgctxt "#43852"
+msgid "Video output formats"
+msgstr "Formats de sortie vidéo"
+
+msgctxt "#43853"
+msgid "Choose HDMI output preferences and review the current display signal."
+msgstr "Choisir les formats HDMI et consulter le signal de sortie actuel."
+
+msgctxt "#43855"
+msgid "Dolby Vision transport"
+msgstr "Transport Dolby Vision"
+
+msgctxt "#43856"
+msgid "HDR HDMI format"
+msgstr "Format HDMI en HDR"
+
+msgctxt "#43857"
+msgid "Dolby Vision Master Reference format"
+msgstr "Format Dolby Vision Master Reference"
+
+msgctxt "#43900"
+msgid "Kodi menu output"
+msgstr "Sortie des menus Kodi"
+
+msgctxt "#43901"
+msgid "Menu white (nits)"
+msgstr "Blanc des menus (nits)"
+
+msgctxt "#43902"
+msgid "SDR"
+msgstr "SDR"
+
+msgctxt "#43903"
+msgid "HDR10"
+msgstr "HDR10"
+
+msgctxt "#43904"
+msgid "Dolby Vision TV-Led"
+msgstr "Dolby Vision TV-Led"
+
+msgctxt "#43905"
+msgid "Dolby Vision LLDV"
+msgstr "Dolby Vision LLDV"
+
+msgctxt "#43906"
+msgid "Can you see the Kodi menu? The previous output returns automatically if you do not confirm."
+msgstr "Les menus Kodi sont-ils visibles ? Sans confirmation, la sortie précédente sera rétablie automatiquement."
+
+msgctxt "#43907"
+msgid "Keep output"
+msgstr "Garder cette sortie"
+
+msgctxt "#43908"
+msgid "Restore previous output"
+msgstr "Rétablir la sortie précédente"
+
+msgctxt "#43909"
+msgid "Choose the output for Kodi menus. Video playback uses its own output."
+msgstr "Choisir la sortie des menus Kodi. Les vidéos utilisent leur propre réglage de sortie."
+
+msgctxt "#43910"
+msgid "The display connection or refresh rate is changing."
+msgstr "La connexion à l’écran ou la fréquence est en cours de modification."
+
+msgctxt "#43911"
+msgid "HDR output is disabled in Kodi."
+msgstr "La sortie HDR est désactivée dans Kodi."
+
+msgctxt "#43912"
+msgid "This output requires full-screen GUI redraws."
+msgstr "Cette sortie nécessite un rafraîchissement complet de l’interface."
+
+msgctxt "#43913"
+msgid "HDR10 is unavailable on this display or video output."
+msgstr "Le HDR10 est indisponible sur cet écran ou cette sortie vidéo."
+
+msgctxt "#43914"
+msgid "The output preview is unavailable or has expired."
+msgstr "L’aperçu de la sortie est indisponible ou a expiré."
+
+msgctxt "#43915"
+msgid "This output is unavailable."
+msgstr "Cette sortie est indisponible."
+
+msgctxt "#43916"
+msgid "Stop playback to change the menu output."
+msgstr "Arrêtez la lecture pour changer la sortie des menus."
+
+msgctxt "#43917"
+msgid "Enter a value between 80 and 150 nits."
+msgstr "Saisissez une valeur de 80 à 150 nits."
+
+msgctxt "#43918"
+msgid "Dolby Vision TV-Led is unavailable at the current display timing."
+msgstr "Dolby Vision TV-Led est indisponible avec la résolution et la fréquence actuelles."
+
+msgctxt "#43919"
+msgid "Dolby Vision LLDV is unavailable at the current refresh rate."
+msgstr "Dolby Vision LLDV est indisponible à la fréquence actuelle."
+
+msgctxt "#43920"
+msgid "No native Dolby Vision LLDV format is available on this display and output."
+msgstr "Aucun format Dolby Vision LLDV natif disponible pour cet écran et cette sortie."
+
+msgctxt "#43921"
+msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
+msgstr "Dolby Vision LLDV 4:2:2 12 bits (expérimental)"

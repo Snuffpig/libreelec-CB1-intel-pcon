@@ -11,11 +11,8 @@ import xml.etree.ElementTree as ET
 
 @unittest.skipUnless(os.environ.get('KODI_NATIVE_SOURCE_TREE'), 'Set patched Kodi source tree')
 class MasterReferenceTests(unittest.TestCase):
-    def test_master_reserves_generated_bars_between_subtitle_cues(self):
+    def test_master_reserves_full_raster_between_subtitle_cues(self):
         tree = Path(os.environ["KODI_NATIVE_SOURCE_TREE"])
-        window = (tree / "xbmc/windowing/gbm/WinSystemGbmGLESContext.cpp").read_text()
-        start = window.index("  const bool overlayVisible =", window.index("bool CWinSystemGbmGLESContext::RenderDVBridge("))
-        end = window.index("  // Prime the subtitle shader", start)
         program = r'''
 #include <cassert>
 #include <utility>
@@ -23,6 +20,7 @@ enum { DVBRIDGE_MODE_MASTER_REFERENCE = 5 };
 struct Geometry { int x, y, width, height, target_width, target_height; };
 struct Player {
   bool enabled;
+  bool CanDrawSubtitles() const { return enabled; }
   bool GetSubtitleVisible() const { return enabled; }
 };
 struct Bridge {
@@ -54,22 +52,32 @@ int main()
   assert((overlayState(master, pillarbox, &subtitles) == std::pair{false, true}));
   assert((overlayState(master, letterbox, &hidden) == std::pair{false, false}));
   assert((overlayState(master, letterbox, nullptr) == std::pair{false, false}));
-  assert((overlayState(master, fullscreen, &subtitles, 1, 1, true) == std::pair{true, false}));
+  assert((overlayState(master, fullscreen, &subtitles) == std::pair{false, true}));
+  assert((overlayState(master, fullscreen, &subtitles, 1, 1, true) == std::pair{true, true}));
+  assert((overlayState(master, fullscreen, &subtitles, 2, 1, true) == std::pair{true, true}));
+  assert((overlayState(master, fullscreen, &subtitles) == std::pair{false, true}));
+  assert((overlayState(master, fullscreen, &hidden) == std::pair{false, false}));
   assert((overlayState(master, fullscreen, &hidden, 0, 0, true, true) == std::pair{true, true}));
   assert((overlayState(1, letterbox, &subtitles) == std::pair{false, false}));
   assert((overlayState(1, letterbox, &subtitles, 1, 1, true) == std::pair{true, true}));
 }
-'''.replace("@ROUTE@", window[start:end])
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            (root / "test.cpp").write_text(program)
-            built = subprocess.run(
-                ["c++", "-std=c++20", str(root / "test.cpp"), "-o", str(root / "test")],
-                capture_output=True, text=True,
-            )
-            self.assertEqual(built.returncode, 0, built.stderr)
-            ran = subprocess.run([str(root / "test")], capture_output=True, text=True)
-            self.assertEqual(ran.returncode, 0, ran.stderr)
+'''
+        for backend in ("GL", "GLES"):
+            context = f"WinSystemGbm{backend}Context"
+            window = (tree / f"xbmc/windowing/gbm/{context}.cpp").read_text()
+            start = window.index("  const bool overlayVisible =",
+                                 window.index(f"bool C{context}::RenderDVBridge("))
+            end = window.index(";", window.index("m_dvBridge->SetOverlayVisibility(", start)) + 1
+            with self.subTest(backend=backend), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                (root / "test.cpp").write_text(program.replace("@ROUTE@", window[start:end]))
+                built = subprocess.run(
+                    ["c++", "-std=c++20", str(root / "test.cpp"), "-o", str(root / "test")],
+                    capture_output=True, text=True,
+                )
+                self.assertEqual(built.returncode, 0, built.stderr)
+                ran = subprocess.run([str(root / "test")], capture_output=True, text=True)
+                self.assertEqual(ran.returncode, 0, ran.stderr)
 
 
     def test_master_async_uses_its_own_direct_admission(self):
@@ -204,6 +212,7 @@ int main(){
 #define HAVE_DVBRIDGE
 extern "C" {
 #include "cores/VideoPlayer/CB1LegacyCircuits.h"
+#include "utils/SDROutputGamut.h"
 #include "dvbridge_policy.h"
 #include "cb1_cmv40.h"
 }
@@ -219,7 +228,7 @@ struct CServiceBroker{static auto& GetDataCacheCore(){struct Cache{uint64_t GetV
 static auto GetSettingsComponent(){return &component;}};
 namespace DVBRIDGE {uint64_t NextRevision(){static uint64_t id=1;return ++id;}}
 #include "cores/VideoPlayer/DVDCodecs/Video/DVOutputTransport.h"
-#include "utils/DVBridgeEdid.h"
+#include "utils/DVBridgeLldv.h"
 #include "cores/VideoPlayer/CB1StudioLiveEdit.h"
 @@SETTINGS@@
 enum class StreamHdrType {HDR_TYPE_NONE,HDR_TYPE_HDR10,HDR_TYPE_HDR10PLUS,

@@ -56,6 +56,7 @@ struct CServiceBroker{struct Cache{unsigned generation=1;unsigned GetVideoProces
 struct DRM{virtual ~DRM()=default;};
 struct CDRMAtomic:DRM{
  bool accept=false;unsigned commits=0,failures=0;
+ bool StableDPHDR10Rejected() const { return false; }
  std::map<std::string,uint64_t> request;
  std::vector<std::map<std::string,uint64_t>> attempts;
  CDRMAtomic* GetConnector(){return this;}bool SupportsProperty(const char*){return true;}
@@ -72,7 +73,7 @@ struct CDVBridgeState{enum class Backend{KERNEL,NVIDIA};bool captured=true;
 struct Context{bool fence=true;int status=DVBRIDGE_DV_IDLE;
  bool FenceLastUse(){return fence;}int Poll(){return status;}};
 struct Bridge{void Cancel(){}void Reset(){}bool PlayerLed()const{return false;}
- bool RebindOutputSurface(bool,bool,unsigned){return true;}};
+ bool RebindOutputSurface(bool,bool,unsigned,bool packed422){assert(!packed422);return true;}};
 struct gbm_bo;
 struct Surface{Surface& GetDevice(){return *this;}Surface& GetSurface(){return *this;}
  void* LockTransactionalBuffer(){return this;}void CompleteTransactionalBuffer(bool){}
@@ -99,7 +100,8 @@ struct Window{
  bool CancelDeferredOrdinaryVideo() @CANCEL@
  void BeginDeferredOrdinaryVideo() @BEGIN_DEFERRED@
  bool m_dvActivating=false,m_dvRecoveryPending=false,m_dvSuperseded=false,m_dvRejectedSurface=false;
- bool m_sdrBT2020Rejected=false;
+ bool m_sdrBT2020Rejected=false,m_failedHDR10SetupRestore=false;
+ bool m_hdr10Reference42212Rejected=false;
  bool m_dvPriorHDRConversion=false,m_dvPriorSDRConversion=false,m_dvPriorGuiCompositing=false;
  bool m_hdrConversion=false,m_sdrConversion=false,m_dvFatalConsumed=false,m_dvFallbackActive=false;
  enum class PascalHDRMode {None,Conversion,Native};
@@ -110,6 +112,7 @@ struct Window{
  bool StageNativePascalHDR10(){assert(false);return false;}
  void StageNativeHDR10Plus(){assert(false);}
  unsigned HDR10Framebuffer()const{return 0;}
+ unsigned GetOutputBitDepth()const{return 10;}
  bool m_dvNativeFailed=false,m_dvHDR10Failed=false,m_dvSDRFailed=false,m_dvPlayerLedFailed=false;
  bool pending=true,complete=true,bind=true,restore=false;unsigned restores=0;
  unsigned m_dvAttemptFailures=0,m_dvFailedStream=0,m_dvFailedPolicy=0;
@@ -139,7 +142,7 @@ struct Window{
  bool EndDVBridge(){++restores;if(!restore)return false;m_dvState.Restored();return true;}
  void AnnounceCB1Mode(bool){}void CompleteCB1Mode(bool,bool){}
  void CompleteCB1ConnectorRestore(){}void PublishVideoSource(bool,const std::shared_ptr<int>&){}
- void SetColorimetry(const Picture*p){m_queuedColorspace=p?9:0;
+ void SetColorimetry(const Picture*p,bool=false){m_queuedColorspace=p?9:0;
   auto drm=std::dynamic_pointer_cast<CDRMAtomic>(m_DRM);drm->AddProperty(drm.get(),"Colorspace",*m_queuedColorspace);}
  bool SetHDR(const Picture*p){m_queuedHdrMetadata=p?12:0;
   auto drm=std::dynamic_pointer_cast<CDRMAtomic>(m_DRM);drm->AddProperty(drm.get(),"HDR_OUTPUT_METADATA",*m_queuedHdrMetadata);return p;}
@@ -372,7 +375,7 @@ struct CWinSystemGbmGLESContext:CWinSystemGbmEGLContext{
  bool CompleteDVOutputSurface(bool){if(!surfaceOK)return false;surfacePending=false;return true;}
  void PublishVideoSource(bool,int){}
  bool FlipDVBridgePage(CDVBridgeState&,bool,bool,bool,void*){return false;}
- void SetColorimetry(const VideoPicture* picture){if(!picture)++colorClears;}
+ void SetColorimetry(const VideoPicture* picture,bool=false){if(!picture)++colorClears;}
  bool SetHDR(const VideoPicture* picture){if(!picture){++hdrClears;
    std::dynamic_pointer_cast<CDRMAtomic>(m_DRM)->pending=true;}return picture!=nullptr;}
  void SetGuiCompositing(int value){gui=value;}
@@ -486,6 +489,7 @@ int main(){
         methods = ''
         for signature in ('bool CDRMAtomic::DrmAtomicCommit(',
                           'void CDRMAtomic::FinishRequest(',
+                          'void CDRMAtomic::RecordDPHDR10Rejection(',
                           'int CDRMAtomic::TestAtomicFrame('):
             start = source.index(signature)
             methods += source[start:source.index('{', start)] + body(source, signature) + '\n'
@@ -540,8 +544,14 @@ struct CServiceBroker {
  static Services& GetLogging(){return *GetGUI();}
  static Services& GetAppComponents(){return *GetGUI();}
 };
+uint8_t vsif[27]={0x46,0xd0,0,2};
+drmModePropertyBlobRes retained{47,sizeof(vsif),vsif};
+drmModePropertyBlobPtr drmModeGetPropertyBlob(int,uint32_t id){return id==47 ? &retained : nullptr;}
+void drmModeFreePropertyBlob(drmModePropertyBlobPtr p){assert(p==&retained);}
 struct Object {
  int id=1; bool metadata=true; std::map<std::string,uint64_t> cache;
+ std::string type="HDMI-A";
+ const std::string& GetType() const{return type;}
  int GetId()const{return id;} int GetCrtcId()const{return id;}
  bool SupportsProperty(const char* name)const{return std::string(name)!="HDR_OUTPUT_METADATA" || metadata;}
  std::optional<uint64_t> GetPropertyValue(const char* name)const{
@@ -573,13 +583,14 @@ struct Request {
  void LogAtomicRequest(){} static void LogAtomicDiff(Request*,Request*){}
 };
 bool rejectTest=false,rejectCommit=false;unsigned realCommits=0;
-int atomicErrno=EBUSY, signedTestError=0;
+int atomicErrno=EBUSY, signedTestError=0, signedCommitError=0;
 std::map<std::string,uint64_t> signal;
 int drmModeAtomicCommit(int,Request* request,int flags,void*){
  const bool test=flags&DRM_MODE_ATOMIC_TEST_ONLY;
  if(test?rejectTest:rejectCommit){
   errno=atomicErrno;
-  return test && signedTestError ? signedTestError : -1;
+  const int signedError=test?signedTestError:signedCommitError;
+  return signedError?signedError:-1;
  }
  if(!(flags&DRM_MODE_ATOMIC_TEST_ONLY)){
   ++realCommits;
@@ -597,6 +608,8 @@ struct CDRMAtomic {
  unsigned m_width=3840,m_height=2160;int m_fd=1,m_inFenceFd=-1,m_outFenceFd=-1;
  bool m_dvRestoring=false,m_dvActivating=false,m_active=true,m_propertyFailure=false;
  bool m_dvCommitReported=false,m_dvLastCommitRestore=false,m_signalDirty=false,m_hdr10plusActive=false;
+ uint32_t m_guiHDRBlob=0;
+ void RecordGuiHDR(uint32_t blob,uint64_t){m_guiHDRBlob=blob;}
  bool m_sdrRestorePending=false,m_sdrRestoreFailed=false;
  bool m_commitFellBack=false,m_colorRangeTransition=false;
  std::optional<uint64_t> m_sdrRestoreColorspace;
@@ -605,6 +618,10 @@ struct CDRMAtomic {
   void Failed(int,bool=false){} template<class... T>bool Record(T...){return false;}
   bool Recovered(uint64_t){return false;}unsigned Count(){return 0;}unsigned Recoveries(){return 0;}
  }m_dvRetry,m_dvFailures;
+ unsigned m_dpHDR10Failures{};
+ int activationError{};
+ void FailDVActivation(int error){activationError=error;}
+ void RecordDPHDR10Rejection(int);
  std::deque<std::unique_ptr<Request>> m_atomicRequestQueue;Request* m_req=nullptr;
  CDRMAtomic(){m_atomicRequestQueue.emplace_back(std::make_unique<Request>());m_req=m_atomicRequestQueue.back().get();}
  bool AddProperty(Object* object,const char* name,uint64_t value) @ADD_BODY@
@@ -625,6 +642,26 @@ METHODS
 int main(int argc,char** argv){
  assert(argc==2);int scenario=std::stoi(argv[1]);
  CDRMAtomic drm;
+ if(scenario>=24){
+  drm.mode.clock=594000;
+  const char* key="NV_HDMI_VSIF_METADATA";
+  const uint64_t id=scenario==28 ? 48 : 47;
+  drm.connector.cache[key]=signal[key]=id;
+  if(scenario==25)vsif[3]=3;
+  if(scenario==26)vsif[26]=1;
+  if(scenario==27)retained.length=4;
+  if(scenario==29)drm.m_committedMode.clock=594000;
+  if(scenario==30){
+   rejectTest=true;
+   assert(!drm.DrmAtomicCommit(42,DRM_MODE_ATOMIC_ALLOW_MODESET,true,false));
+   assert(signal[key]==id && drm.connector.cache[key]==id);
+   rejectTest=false;
+  }
+  assert(drm.DrmAtomicCommit(42,DRM_MODE_ATOMIC_ALLOW_MODESET,true,false));
+  const uint64_t expected=(scenario==24 || scenario==30) ? 0 : id;
+  assert(signal[key]==expected && drm.connector.cache[key]==expected);
+  return 0;
+ }
  if(scenario==20){
   // The optional VRR reset must be attempted even when a prior owner left HDR10+ metadata.
   drm.mode.clock=594000;
@@ -643,6 +680,21 @@ int main(int argc,char** argv){
   rejectTest=false;
   assert(drm.DrmAtomicCommit(42,DRM_MODE_ATOMIC_ALLOW_MODESET,true,false));
   assert(drm.initialVrrAttempts==2 && realCommits==1);
+  return 0;
+ }
+ if(scenario==22){
+  drm.connector.type="DP";
+  drm.mode.clock=594000;
+  drm.connector.cache["DVBRIDGE_HDR10_DEEP_COLOR"]=signal["DVBRIDGE_HDR10_DEEP_COLOR"]=1;
+  signal["HDR_OUTPUT_METADATA"]=17;
+  signal["Colorspace"]=9;
+  rejectTest=true;
+  assert(!drm.DrmAtomicCommit(42,DRM_MODE_ATOMIC_ALLOW_MODESET,true,false));
+  assert(realCommits==0 && signal["HDR_OUTPUT_METADATA"]==17);
+  rejectTest=false;
+  assert(drm.DrmAtomicCommit(42,DRM_MODE_ATOMIC_ALLOW_MODESET,true,false));
+  assert(realCommits==1 && signal["DVBRIDGE_HDR10_DEEP_COLOR"]==0 &&
+         signal["HDR_OUTPUT_METADATA"]==0 && signal["Colorspace"]==0 && !drm.m_sdrRestorePending);
   return 0;
  }
  if(scenario>=12){
@@ -755,6 +807,16 @@ int main(int argc,char** argv){
   assert(CLog::nativeErrors==0 && "SDR retries use the single pending warning, not a per-frame native error");
   rejectCommit=false;assert(drm.DrmAtomicCommit(42,0,true,false));
   assert(signal["HDR_OUTPUT_METADATA"]==0);
+ }else if(scenario==23){
+  drm.connector.type="DP";
+  drm.connector.cache["DVBRIDGE_HDR10_DEEP_COLOR"]=1;
+  assert(drm.DrmAtomicCommit(42,0,true,false,true));
+  rejectTest=true; signedTestError=-EINVAL;
+  assert(!drm.DrmAtomicCommit(42,0,true,false,true));
+  assert(drm.m_dpHDR10Failures==1 && !drm.activationError);
+  rejectTest=false; rejectCommit=true; signedCommitError=-EOPNOTSUPP;
+  assert(!drm.DrmAtomicCommit(42,0,true,false,true));
+  assert(drm.m_dpHDR10Failures==2 && drm.activationError==EOPNOTSUPP);
  }
 }
 '''.replace('PENDING', pending).replace('PREPARE', prepare).replace('METHODS', methods).replace('@ADD_BODY@', add)
@@ -766,7 +828,7 @@ int main(int argc,char** argv){
                                     '-fsanitize=address,undefined', str(code), '-o', str(binary)],
                                    capture_output=True, text=True)
             self.assertEqual(built.returncode, 0, built.stderr)
-            for scenario in range(22):
+            for scenario in range(31):
                 with self.subTest(scenario=scenario):
                     run = subprocess.run([str(binary), str(scenario)], capture_output=True, text=True)
                     self.assertEqual(run.returncode, 0, run.stdout + run.stderr)

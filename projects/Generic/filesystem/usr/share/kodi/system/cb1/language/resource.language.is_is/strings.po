@@ -248,8 +248,8 @@ msgid "Playback mode"
 msgstr "Spilunarhamur"
 
 msgctxt "#40864"
-msgid "Disable TV dynamic tone mapping"
-msgstr "Gera kvika tónvörpun sjónvarps óvirka"
+msgid "Turn off TV tone mapping"
+msgstr "Gera tónvörpun sjónvarps óvirka"
 
 msgctxt "#40865"
 msgid "HDR10 default playback"
@@ -808,8 +808,8 @@ msgid "SDR output gamut"
 msgstr "Litróf SDR-úttaks"
 
 msgctxt "#41271"
-msgid "Choose the colour gamut for SDR video playback. Auto preserves supported native SDR and uses BT.709 for SDR conversion."
-msgstr "Veldu litróf fyrir spilun SDR-myndskeiða. Sjálfvirkt varðveitir stutt upprunalegt SDR og notar BT.709 við umbreytingu í SDR."
+msgid "Choose the colour gamut for SDR output. Auto follows the source gamut, including during conversion to SDR. If BT.2020 is unavailable, the output uses BT.709."
+msgstr "Sjálfvirk stilling fylgir litrými upprunans, einnig þegar breytt er í SDR. Ef BT.2020 er ekki tiltækt er BT.709 notað."
 
 msgctxt "#41272"
 msgid "BT.709"
@@ -1798,3 +1798,31 @@ msgstr "Grátónar"
 msgctxt "#42656"
 msgid "SDR Native"
 msgstr "SDR Upprunalegt"
+
+msgctxt "#43844"
+msgid "Circuit defaults"
+msgstr "Sjálfgefnar stillingar vinnslurásar"
+
+msgctxt "#43875"
+msgid "Profile"
+msgstr "Snið"
+
+msgctxt "#43876"
+msgid "GPU load"
+msgstr "GPU-álag"
+
+msgctxt "#43852"
+msgid "Video output formats"
+msgstr "Snið myndúttaks"
+
+msgctxt "#43857"
+msgid "Dolby Vision Master Reference format"
+msgstr "Snið Dolby Vision Master Reference"
+
+msgctxt "#43900"
+msgid "Kodi menu output"
+msgstr "Úttak Kodi-valmynda"
+
+msgctxt "#43921"
+msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
+msgstr "Dolby Vision LLDV 4:2:2 12 bita (tilraunaútgáfa)"

@@ -248,8 +248,8 @@ msgid "Playback mode"
 msgstr "പ്ലേബാക്ക് മോഡ്"
 
 msgctxt "#40864"
-msgid "Disable TV dynamic tone mapping"
-msgstr "TV ഡൈനാമിക് ടോൺ മാപ്പിങ് പ്രവർത്തനരഹിതമാക്കുക"
+msgid "Turn off TV tone mapping"
+msgstr "TV ടോൺ മാപ്പിങ് പ്രവർത്തനരഹിതമാക്കുക"
 
 msgctxt "#40865"
 msgid "HDR10 default playback"
@@ -808,8 +808,8 @@ msgid "SDR output gamut"
 msgstr "SDR ഔട്ട്പുട്ട് വർണ വ്യാപ്തി"
 
 msgctxt "#41271"
-msgid "Choose the colour gamut for SDR video playback. Auto preserves supported native SDR and uses BT.709 for SDR conversion."
-msgstr "SDR വീഡിയോ പ്ലേബാക്കിനുള്ള വർണ വ്യാപ്തി തിരഞ്ഞെടുക്കുക. സ്വയം പിന്തുണയ്ക്കുന്ന തനത് SDR നിലനിർത്തുകയും SDR പരിവർത്തനത്തിന് BT.709 ഉപയോഗിക്കുകയും ചെയ്യും."
+msgid "Choose the colour gamut for SDR output. Auto follows the source gamut, including during conversion to SDR. If BT.2020 is unavailable, the output uses BT.709."
+msgstr "SDR-ലേക്ക് മാറ്റുമ്പോഴും സ്വയമേവയുള്ള മോഡ് ഉറവിടത്തിന്റെ വർണ്ണപരിധി പിന്തുടരുന്നു. BT.2020 ലഭ്യമല്ലെങ്കിൽ BT.709 ഉപയോഗിക്കും."
 
 msgctxt "#41272"
 msgid "BT.709"
@@ -1798,3 +1798,31 @@ msgstr "ചാരനിറം"
 msgctxt "#42656"
 msgid "SDR Native"
 msgstr "SDR തനത്"
+
+msgctxt "#43844"
+msgid "Circuit defaults"
+msgstr "സർക്യൂട്ടിന്റെ സ്ഥിരസ്ഥിതി ക്രമീകരണങ്ങൾ"
+
+msgctxt "#43875"
+msgid "Profile"
+msgstr "പ്രൊഫൈൽ"
+
+msgctxt "#43876"
+msgid "GPU load"
+msgstr "GPU ലോഡ്"
+
+msgctxt "#43852"
+msgid "Video output formats"
+msgstr "വീഡിയോ ഔട്ട്പുട്ട് ഫോർമാറ്റുകൾ"
+
+msgctxt "#43857"
+msgid "Dolby Vision Master Reference format"
+msgstr "Dolby Vision Master Reference ഫോർമാറ്റ്"
+
+msgctxt "#43900"
+msgid "Kodi menu output"
+msgstr "Kodi മെനു ഔട്ട്പുട്ട്"
+
+msgctxt "#43921"
+msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
+msgstr "Dolby Vision LLDV 4:2:2 12 ബിറ്റ് (പരീക്ഷണാത്മകം)"

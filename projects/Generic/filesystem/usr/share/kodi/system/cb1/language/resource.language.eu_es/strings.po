@@ -248,8 +248,8 @@ msgid "Playback mode"
 msgstr "Erreprodukzio-modua"
 
 msgctxt "#40864"
-msgid "Disable TV dynamic tone mapping"
-msgstr "Desgaitu TBren tonu-mapatze dinamikoa"
+msgid "Turn off TV tone mapping"
+msgstr "Desgaitu TBren tonu-mapatze"
 
 msgctxt "#40865"
 msgid "HDR10 default playback"
@@ -808,8 +808,8 @@ msgid "SDR output gamut"
 msgstr "SDR irteeraren kolore-gama"
 
 msgctxt "#41271"
-msgid "Choose the colour gamut for SDR video playback. Auto preserves supported native SDR and uses BT.709 for SDR conversion."
-msgstr "Aukeratu SDR bideoa erreproduzitzeko kolore-gama. Automatikoak onartutako jatorrizko SDR mantentzen du eta BT.709 erabiltzen du SDRrako bihurketan."
+msgid "Choose the colour gamut for SDR output. Auto follows the source gamut, including during conversion to SDR. If BT.2020 is unavailable, the output uses BT.709."
+msgstr "Modu automatikoak iturburuaren kolore-gama jarraitzen du, SDRra bihurtzean ere. BT.2020 erabilgarri ez badago, BT.709 erabiltzen da."
 
 msgctxt "#41272"
 msgid "BT.709"
@@ -1798,3 +1798,31 @@ msgstr "Gris-eskala"
 msgctxt "#42656"
 msgid "SDR Native"
 msgstr "SDR Jatorrizkoa"
+
+msgctxt "#43844"
+msgid "Circuit defaults"
+msgstr "Zirkuituaren ezarpen lehenetsiak"
+
+msgctxt "#43875"
+msgid "Profile"
+msgstr "Profila"
+
+msgctxt "#43876"
+msgid "GPU load"
+msgstr "GPUaren karga"
+
+msgctxt "#43852"
+msgid "Video output formats"
+msgstr "Bideo-irteerako formatuak"
+
+msgctxt "#43857"
+msgid "Dolby Vision Master Reference format"
+msgstr "Dolby Vision Master Reference formatua"
+
+msgctxt "#43900"
+msgid "Kodi menu output"
+msgstr "Kodi menuaren irteera"
+
+msgctxt "#43921"
+msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
+msgstr "Dolby Vision LLDV 4:2:2 12 bit (esperimentala)"

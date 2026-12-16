@@ -248,8 +248,8 @@ msgid "Playback mode"
 msgstr "ධාවන ප්‍රකාරය"
 
 msgctxt "#40864"
-msgid "Disable TV dynamic tone mapping"
-msgstr "රූපවාහිනී ගතික ටෝන සිතියම්කරණය අක්‍රිය කරන්න"
+msgid "Turn off TV tone mapping"
+msgstr "රූපවාහිනී ටෝන සිතියම්කරණය අක්‍රිය කරන්න"
 
 msgctxt "#40865"
 msgid "HDR10 default playback"
@@ -808,8 +808,8 @@ msgid "SDR output gamut"
 msgstr "SDR ප්‍රතිදාන වර්ණ ආවරණ පරාසය"
 
 msgctxt "#41271"
-msgid "Choose the colour gamut for SDR video playback. Auto preserves supported native SDR and uses BT.709 for SDR conversion."
-msgstr "SDR වීඩියෝ ධාවනයේ වර්ණ ආවරණ පරාසය තෝරන්න. ස්වයංක්‍රීය සහය දක්වන මුල් SDR පවත්වා ගනිමින් SDR පරිවර්තනයට BT.709 භාවිතා කරයි."
+msgid "Choose the colour gamut for SDR output. Auto follows the source gamut, including during conversion to SDR. If BT.2020 is unavailable, the output uses BT.709."
+msgstr "SDR වෙත පරිවර්තනය කිරීමේදී ද ස්වයංක්‍රීය ප්‍රකාරය මූලාශ්‍රයේ වර්ණ පරාසය අනුගමනය කරයි. BT.2020 නොමැති නම් BT.709 භාවිතා වේ."
 
 msgctxt "#41272"
 msgid "BT.709"
@@ -1798,3 +1798,31 @@ msgstr "අළු පරිමාණය"
 msgctxt "#42656"
 msgid "SDR Native"
 msgstr "SDR මුල්"
+
+msgctxt "#43844"
+msgid "Circuit defaults"
+msgstr "පරිපථයේ පෙරනිමි සැකසුම්"
+
+msgctxt "#43875"
+msgid "Profile"
+msgstr "පැතිකඩ"
+
+msgctxt "#43876"
+msgid "GPU load"
+msgstr "GPU භාරය"
+
+msgctxt "#43852"
+msgid "Video output formats"
+msgstr "වීඩියෝ ප්‍රතිදාන ආකෘති"
+
+msgctxt "#43857"
+msgid "Dolby Vision Master Reference format"
+msgstr "Dolby Vision Master Reference ආකෘතිය"
+
+msgctxt "#43900"
+msgid "Kodi menu output"
+msgstr "Kodi මෙනු ප්‍රතිදානය"
+
+msgctxt "#43921"
+msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
+msgstr "Dolby Vision LLDV 4:2:2 බිට් 12 (පර්යේෂණාත්මක)"

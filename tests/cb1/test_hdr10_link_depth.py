@@ -1,4 +1,4 @@
-"""HDR10 conversion requires an HDMI link that can carry at least 10 bpc."""
+"""HDR10 conversion requires a guarded link that can carry at least 10 bpc."""
 from pathlib import Path
 import os
 import subprocess
@@ -39,6 +39,7 @@ class HDR10LinkDepthTests(unittest.TestCase):
 #define HAVE_DVBRIDGE
 extern "C" {
 #include "cores/VideoPlayer/CB1LegacyCircuits.h"
+#include "utils/SDROutputGamut.h"
 #include "dvbridge_policy.h"
 #include "cb1_cmv40.h"
 }
@@ -121,6 +122,13 @@ int main()
                         f"void CWinSystemGbm{api}Context::RefreshHDR10LinkDepth()")
                    for api in ("GL", "GLES")]
         self.assertEqual(methods[0], methods[1])
+        scanout_guards = []
+        for api in ("GL", "GLES"):
+            source = (gbm / f"WinSystemGbm{api}Context.cpp").read_text()
+            scanout = body(source, f"bool CWinSystemGbm{api}Context::PrepareHDR10Scanout(")
+            start = scanout.index("  if (!connector")
+            scanout_guards.append(scanout[start:scanout.index("  std::string driverVersion;", start)])
+        self.assertEqual(scanout_guards[0], scanout_guards[1])
         program = r"""
 #include <optional>
 #include <algorithm>
@@ -133,12 +141,27 @@ using std::uint64_t;
 constexpr std::array<uint64_t,4> MAX_BPC_VALUES{0,8,10,12};
 constexpr auto MAX_BPC="max bpc";
 constexpr auto SDR_BT2020_DEEP_COLOR="CB1_SDR_BT2020_DEEP_COLOR";
+constexpr auto SDR_HDMI_FORMAT="CB1_SDR_HDMI_FORMAT";
+constexpr auto HDR10_DEEP_COLOR="DVBRIDGE_HDR10_DEEP_COLOR";
 struct Connector {
-  bool guard=false; uint64_t current=8;
-  std::string GetType() const { return "HDMI-A"; }
-  bool SupportsProperty(const char*) const { return true; }
+  bool guard=false, packedHDR10=false, deepColor=true;
+  std::string type="HDMI-A";
+  uint64_t current=8, hdr10Guard=0, sdrFormat=0;
+  std::string GetType() const { return type; }
+  bool SupportsProperty(const char* name) const { return std::string(name)!=HDR10_DEEP_COLOR || deepColor; }
   std::optional<uint64_t> GetPropertyValue(std::string s) const
-  { return s==SDR_BT2020_DEEP_COLOR ? guard : current; }
+  {
+    if (s==SDR_BT2020_DEEP_COLOR) return guard;
+    if (s==SDR_HDMI_FORMAT) return sdrFormat;
+    if (s==HDR10_DEEP_COLOR) return hdr10Guard;
+    return current;
+  }
+  std::optional<uint64_t> GetPropertyEnumValue(std::string property, std::string label) const
+  {
+    if (property==HDR10_DEEP_COLOR && label=="YCbCr 4:2:2 12 bits packed" && packedHDR10)
+      return 2;
+    return {};
+  }
   std::optional<std::pair<uint64_t,uint64_t>> GetRangePropertyLimits(const char*) const
   { return std::pair<uint64_t,uint64_t>{8,16}; }
 };
@@ -149,6 +172,7 @@ struct Snapshot {
   std::optional<uint64_t> Before(std::string s) const {
     if (!Captured()) return {};
     if (s==SDR_BT2020_DEEP_COLOR) return wasWide;
+    if (s==SDR_HDMI_FORMAT) return 0;
     return before;
   }
 };
@@ -159,6 +183,11 @@ struct Win {
   std::optional<uint64_t> DefaultMaxBpc() const { return 8; }
   uint64_t GetEffectiveMaxBpc(std::optional<uint64_t> restored={}) const @EFFECTIVE@
   void RefreshHDR10LinkDepth() @REFRESH@
+  bool HasPascalConnector() {
+    const auto* connector = drm.GetConnector();
+@PASCAL_CONNECTOR@
+    return true;
+  }
 };
 int main() {
   Win w;
@@ -167,11 +196,33 @@ int main() {
   w.m_cb1ConnectorState.before.reset(); w.m_maxBpc=0;
   w.drm.c.guard=true; w.drm.c.current=10;
   w.RefreshHDR10LinkDepth(); assert(w.m_hdr10MaxBpc==8);
-  w.drm.c.guard=false; w.drm.c.current=8;
+  w.drm.c.guard=false; w.drm.c.sdrFormat=5;
+  w.RefreshHDR10LinkDepth(); assert(w.m_hdr10MaxBpc==8);
+  w.drm.c.sdrFormat=0; w.drm.c.current=8;
   w.m_dvState.before=10; w.m_dvState.wasWide=true; w.m_cb1ConnectorState.before=8;
   w.RefreshHDR10LinkDepth(); assert(w.m_hdr10MaxBpc==8);
+  w.m_dvState.before.reset();
+  w.m_cb1ConnectorState.before=12;
+  w.drm.c.hdr10Guard=2;
+  w.RefreshHDR10LinkDepth(); assert(w.m_hdr10MaxBpc==8);
+  w.drm.c.packedHDR10=true;
+  w.RefreshHDR10LinkDepth(); assert(w.m_hdr10MaxBpc==12);
+  w.drm.c.hdr10Guard=0;
+  w.RefreshHDR10LinkDepth(); assert(w.m_hdr10MaxBpc==8);
+  w.drm.c.type="DP";
+  assert(w.HasPascalConnector());
+  w.RefreshHDR10LinkDepth(); assert(w.m_hdr10MaxBpc==8);
+  w.m_maxBpc=2;
+  w.RefreshHDR10LinkDepth(); assert(w.m_hdr10MaxBpc==10);
+  w.drm.c.deepColor=false;
+  assert(!w.HasPascalConnector());
+  w.RefreshHDR10LinkDepth(); assert(w.m_hdr10MaxBpc==0);
+  w.drm.c.deepColor=true;
+  w.drm.c.type="eDP";
+  assert(!w.HasPascalConnector());
+  w.RefreshHDR10LinkDepth(); assert(w.m_hdr10MaxBpc==0);
 }
-""".replace("@EFFECTIVE@", effective).replace("@REFRESH@", methods[0])
+""".replace("@EFFECTIVE@", effective).replace("@REFRESH@", methods[0]).replace("@PASCAL_CONNECTOR@", scanout_guards[0])
         with tempfile.TemporaryDirectory() as directory:
             binary = Path(directory) / "wide-hdr-depth"
             result = subprocess.run(["c++", "-std=c++20", "-x", "c++", "-", "-o", str(binary)],

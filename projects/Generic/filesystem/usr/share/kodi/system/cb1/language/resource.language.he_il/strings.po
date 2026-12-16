@@ -248,8 +248,8 @@ msgid "Playback mode"
 msgstr "מצב ניגון"
 
 msgctxt "#40864"
-msgid "Disable TV dynamic tone mapping"
-msgstr "ביטול מיפוי גוונים דינמי בטלוויזיה"
+msgid "Turn off TV tone mapping"
+msgstr "ביטול מיפוי גוונים בטלוויזיה"
 
 msgctxt "#40865"
 msgid "HDR10 default playback"
@@ -808,8 +808,8 @@ msgid "SDR output gamut"
 msgstr "מכלול צבעי פלט SDR"
 
 msgctxt "#41271"
-msgid "Choose the colour gamut for SDR video playback. Auto preserves supported native SDR and uses BT.709 for SDR conversion."
-msgstr "בחרו את מכלול הצבעים לניגון וידאו SDR. אוטומטי שומר על SDR מקורי נתמך ומשתמש ב־BT.709 להמרת SDR."
+msgid "Choose the colour gamut for SDR output. Auto follows the source gamut, including during conversion to SDR. If BT.2020 is unavailable, the output uses BT.709."
+msgstr "המצב האוטומטי משתמש במכלול הצבעים של המקור, גם בהמרה ל־SDR. אם BT.2020 אינו זמין, נעשה שימוש ב־BT.709."
 
 msgctxt "#41272"
 msgid "BT.709"
@@ -1798,3 +1798,31 @@ msgstr "גווני אפור"
 msgctxt "#42656"
 msgid "SDR Native"
 msgstr "SDR מקורי"
+
+msgctxt "#43844"
+msgid "Circuit defaults"
+msgstr "ברירות המחדל של המסלול"
+
+msgctxt "#43875"
+msgid "Profile"
+msgstr "פרופיל"
+
+msgctxt "#43876"
+msgid "GPU load"
+msgstr "עומס המעבד הגרפי"
+
+msgctxt "#43852"
+msgid "Video output formats"
+msgstr "תבניות פלט וידאו"
+
+msgctxt "#43857"
+msgid "Dolby Vision Master Reference format"
+msgstr "תבנית Dolby Vision Master Reference"
+
+msgctxt "#43900"
+msgid "Kodi menu output"
+msgstr "פלט תפריטי Kodi"
+
+msgctxt "#43921"
+msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
+msgstr "Dolby Vision LLDV 4:2:2 12 סיביות (ניסיוני)"

@@ -35,6 +35,11 @@ extern "C" bool dvbridge_creative_cm4_coefficients(dvbridge_cm4_coefficients* ou
   out->sop[2]=1; out->chroma_base=out->saturation_gain=1;
   out->mid_exponent=plan->cm4_weight==2 ? 1 : plan->cm4_weight;
   out->detail_mix=plan->cm4_weight==2 ? .0375 : 0;
+  if (plan->cm4_weight==3)
+  {
+    out->saturation_gain=1.1;
+    out->clip_strength=.1;
+  }
   return true;
 }
 
@@ -54,6 +59,7 @@ int main()
   LldvTransport packed{17,LldvFormat::Y422_10,false,2};
   dvbridge_creative_plan plan{};
   plan.policy.lldv_edid_generation=2;
+  std::ranges::copy(connector.display.primaries,plan.policy.lldv_primaries);
   plan.policy.lldv_edid_version=2;
   plan.policy.tv={1000,DVBRIDGE_PANEL_OLED,DVBRIDGE_GAMUT_P3_D65};
   plan.policy.expert_black_nits=0.002;
@@ -137,6 +143,22 @@ int main()
   assert(target.peak==1000 && target.black==.002f && target.transport==packed);
   assert(target.xy==CB1::Processing::LutCoordinates(connector.display.primaries));
   assert(CB1::Processing::LldvTargetPresented(target,info.output));
+  const DisplayTarget manual{325,.015,1};
+  const auto effective = LldvRenderingTarget(connector.display, manual);
+  assert(effective.peak==325 && effective.black==.015 && effective.primaries[0]==.640);
+  assert(connector.display.peak==1000 && connector.display.primaries[0]==.68);
+  const auto profileTarget=CB1::Processing::LldvProfileTarget(connector,int(LldvFormat::Y422_10),false,manual);
+  assert(profileTarget.peak==325 && profileTarget.black==.015f && profileTarget.transport==packed);
+  assert(!CB1::Processing::LldvTargetPresented(profileTarget,info.output));
+  const auto defaultPlan=plan;
+  plan.policy.tv.peak_nits=effective.peak;
+  plan.policy.expert_black_nits=effective.black;
+  std::ranges::copy(effective.primaries,plan.policy.lldv_primaries);
+  source.output=*outputFor(CB1_MASTER_READY,id,id,true);
+  assert(CB1::Processing::LldvTargetPresented(profileTarget,NativeProcessingInfo(source).output));
+  plan=defaultPlan;
+  source.output=*output;
+
   auto replacement=connector;
   ++replacement.edidGeneration;
   assert(!CB1::Processing::LldvTargetPresented(
@@ -190,6 +212,19 @@ int main()
   using Trims = VideoProcessingInfo::PlayerLed;
   assert(LldvTrimText(1u<<8, Trims::SOP | Trims::Colour | Trims::Mid | Trims::Clip |
                             Trims::Detail)=="L8 · Tone Detail +4");
+  // A replacement mapping retained only L8 colour, but other coefficients
+  // are still present in the authored metadata used to build the plan.
+  plan.cm4_weight=3;
+  plan.l8_coverage.applied=1u<<4;
+  plan.l8_coverage.preserved=plan.l8_coverage.present & ~plan.l8_coverage.applied;
+  output=outputFor(CB1_MASTER_READY,id,id,false);
+  assert(output && output->lldv->trimGroups==Trims::Colour);
+  assert(LldvTrimText(output->creativeApplied,output->lldv->trimGroups)=="L8 · Colour");
+
+  plan.l8_coverage.applied=(1u<<1)|(1u<<3)|(1u<<6)|(1u<<7);
+  output=outputFor(CB1_MASTER_READY,id,id,false);
+  assert(output && output->lldv->trimGroups==(Trims::Mid | Trims::Clip));
+
   plan.cm4_weight=1.5; plan.l8_coverage.applied=0xdf;
   output=outputFor(CB1_MASTER_READY,id,id,false);
   source.output=*output; source.cm4=true;

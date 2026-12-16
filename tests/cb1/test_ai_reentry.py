@@ -10,7 +10,15 @@ NO_GENERATED_CURVE = r'''
 #include "cores/VideoPlayer/VideoRenderers/GeneratedCurveAdmission.h"
 #include <array>
 #include <tuple>
-struct GeneratedAdmissionState {
+#include <optional>
+#include <vector>
+struct SnapshotFixture {
+  std::vector<int> aiCurveSnapshots;
+  std::optional<int> aiPresentedScene;
+  uint64_t aiSceneEpoch{};
+};
+void cb1_hdr10_ai_curve_destroy(void** scratch) { *scratch=nullptr; }
+struct GeneratedAdmissionState : SnapshotFixture {
   CB1::GeneratedCurveAdmission aiAdmission;
   uint64_t aiAdmissionStream{}, aiAdmissionSelection{};
   std::array<int,12> aiAdmissionFormat{};
@@ -82,6 +90,7 @@ struct Slot{struct Data{void reset(){}}sourceSideData;};
 struct CRenderManager{
  Renderer renderer;Renderer* m_pRenderer=&renderer;
  Resource m_overlays,m_debugRenderer,m_flushEvent;
+ struct{unsigned resets=0;void Reset(){++resets;}}m_upscalerCadence;
  struct{bool m_cb1Phase=true;double offset=12;unsigned resets=0;
   void Reset(){m_cb1Phase=false;offset=0;++resets;}}m_clockSync;
  struct{unsigned resets=0;void SetVsyncAdjust(int v){assert(v==0);++resets;}
@@ -93,6 +102,7 @@ struct CRenderManager{
  Slot m_Queue[3];std::deque<int> m_queued,m_discard,m_free;
  bool m_discMenuBufferInvalidated=false;
  int m_presentsource=1,m_presentsourcePast=0,m_presentstep=PRESENT_FRAME,m_QueueSize=3;
+ bool m_presentedOverlaysValid=true;
  bool m_cb1PresentPending=true,m_cb1OutputPending=true;
  std::deque<int> observed;
  void ReleaseDiscardedBuffers(bool){}
@@ -108,8 +118,10 @@ int main(){
  assert(retained.m_discMenuBufferInvalidated);
  assert(retained.m_presentstep==PRESENT_FRAME && retained.m_presentsource==1);
  assert(retained.m_cb1PresentPending);
+ assert(retained.m_presentedOverlaysValid);
  assert(!retained.m_clockSync.m_cb1Phase && retained.m_clockSync.offset==0);
  assert(retained.m_clockSync.resets==1 && retained.m_dvdClock.resets==1);
+ assert(retained.m_upscalerCadence.resets==1);
  std::mutex mutex;std::unique_lock lock(mutex);
  assert(retained.Select(lock) && (retained.observed==std::deque<int>{1}));
  CRenderManager shown;shown.m_aiGuiReady=true;shown.Flush(true);
@@ -120,7 +132,9 @@ int main(){
   assert(!dropped.m_aiFullscreenRequested && !dropped.m_aiGuiReady);
   assert(dropped.m_presentstep==PRESENT_IDLE && dropped.m_presentsource==0);
   assert((dropped.m_free==std::deque<int>{1,2}));
+  assert(!dropped.m_presentedOverlaysValid);
   assert(dropped.m_clockSync.resets==1 && dropped.m_dvdClock.resets==1);
+  assert(dropped.m_upscalerCadence.resets==1);
   assert(!dropped.Select(lock));
  }
 }
@@ -151,23 +165,23 @@ struct Binding{unsigned stream=1,revision=2,picture=3;};
 bool HDR10PlusDVSnapshotMatches(auto&&...){return true;}
 }
 NO_CURVE
-int cb1_hdr10plus_dovi_describe(auto*,auto*,void*){return CB1_HDR10PLUS_DOVI_OK;}
 void glDeleteSync(void*){}
 struct HDR10AISource {
  enum class Decision{Wait,Ignore,Native,Prepare};bool current=false;
  void ReleaseRetired(){};void SetPaused(bool,unsigned long){}
  bool Current(auto&&...)const{return current;}
  bool ResetPending()const{return false;}
+ static int DescribeHDR10PlusMetadata(const cb1_hdr10plus_dovi_result&,const AVDynamicHDRPlus&,int){return CB1_HDR10PLUS_DOVI_OK;}
  int RecordStatus(auto&&...){return CB1_AI_INCOMPATIBLE;}
  int Begin(auto&&...){current=true;return CB1_AI_READY;}
 };
 struct Context {
  struct Layer{double pts=40;DVBRIDGE::Binding binding;std::shared_ptr<Side> sourceSideData=std::make_shared<Side>();
- struct{unsigned informationGeneration=1,profile=0;}sourceInfo;unsigned sourceSerial=1;bool hlg{},hdr10PlusSource{},sdrSource{},sdrInput{},generatedCurveSource{};};
+ struct{unsigned informationGeneration=1,profile=0;}sourceInfo;unsigned sourceSerial=1;bool hlg{},hdr10PlusSource{},sdrSource{},sdrInput{},generatedCurveSource{};int hdr{};};
  struct GL{void* gpu=this;};
  struct State : GeneratedAdmissionState {std::unique_ptr<::HDR10AISource> ai=std::make_unique<::HDR10AISource>();
  GL graphics;GL* gl=&graphics;bool aiStopping=false,aiNextFailed=false;void* aiFence=nullptr;
- unsigned aiFencedSubmission=0;std::shared_ptr<void> aiCurveLease;std::optional<CB1::Processing::Config> aiCurve;std::string aiCurveName;uint64_t aiCurveGeneration{};std::optional<CB1::ToneCurves::CurveCircuit> aiCurveCircuit;};
+ unsigned aiFencedSubmission=0;void* aiCurveScratch=nullptr;std::shared_ptr<void> aiCurveLease;std::optional<CB1::Processing::Config> aiCurve;std::string aiCurveName;uint64_t aiCurveGeneration{};std::optional<CB1::ToneCurves::CurveCircuit> aiCurveCircuit;};
  std::unique_ptr<State> m_state=std::make_unique<State>();unsigned fences=0,latency=1,busy=0;
  void ClearNextHDR10AI(){};bool Quarantined(){return false;}
  bool FenceLastUse(){++fences;busy=latency;return true;}
@@ -184,6 +198,9 @@ struct Context {
 };
 int main(){for(unsigned latency : {0,1,3}) {
  Context context;context.latency=latency;Context::Layer layer;DVBRIDGE::OutputPreferences prefs;cb1_ai_result output;
+ context.m_state->aiCurveSnapshots.push_back(1);
+ context.m_state->aiPresentedScene=1;
+ context.m_state->aiCurveScratch=&context;
  auto prepare=[&]{return context.Prepare({&layer,1},prefs,"",1,false,&output,false,0);};
  for(unsigned i=0;i<latency;++i) {
   assert(prepare()==HDR10AISource::Decision::Wait);
@@ -191,6 +208,8 @@ int main(){for(unsigned latency : {0,1,3}) {
  }
  assert(prepare()==HDR10AISource::Decision::Prepare);
  assert(!context.m_state->aiStopping && context.m_state->ai->current && context.fences==1);
+ assert(context.m_state->aiCurveSnapshots.empty() && !context.m_state->aiPresentedScene &&
+        !context.m_state->aiCurveScratch && context.m_state->aiSceneEpoch==1);
  assert(prepare()==HDR10AISource::Decision::Prepare && context.fences==1);
  }
 }
@@ -444,7 +463,7 @@ inline void ClearInheritedGLErrors() {}
 #include <string>
 #define CB1_HAS_HDR10_AI
 void cb1_hdr10plus_analysis_reset(int){}
-unsigned sceneClears=0;
+unsigned sceneClears=0, analyzerCancels=0;
 void cb1_hdr10plus_analysis_clear_scene(int handle){if(handle) ++sceneClears;}
 void dvbridge_render_dv_policy_cancel(int){}
 void dvbridge_render_policy_cancel(int){}
@@ -467,14 +486,15 @@ struct Renderer{
  uint64_t m_pendingCurveId=6,m_pendingCurveRevision=7;float m_pendingCurveTarget=1000;
  struct Submission{int sequence;}m_submission{12};
  void ClearFELPrefetch(){}void Summary(const char*){}
+ void FinishStudioAnalyzer(bool accepted){assert(!accepted);++analyzerCancels;}
  void Reset() RESET
  void Cancel() CANCEL
 };
 int main(){
  for(bool active:{false,true}){
-  const auto previousSceneClears=sceneClears;
+  const auto previousSceneClears=sceneClears, previousAnalyzerCancels=analyzerCancels;
   Renderer r;r.m_dvPolicyActive=active;r.Reset();
-  assert(sceneClears==previousSceneClears+1);
+  assert(sceneClears==previousSceneClears+1 && analyzerCancels==previousAnalyzerCancels+1);
   assert(!r.m_pending && !r.m_prepared && !r.m_packed);
   assert(!r.m_asyncEligible && !r.m_submission.sequence);
   assert(!r.m_committedDirectRegrade && !r.m_pendingHDR10NativeProfile);

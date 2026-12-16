@@ -248,8 +248,8 @@ msgid "Playback mode"
 msgstr "播放模式"
 
 msgctxt "#40864"
-msgid "Disable TV dynamic tone mapping"
-msgstr "停用電視動態色調映射"
+msgid "Turn off TV tone mapping"
+msgstr "停用電視色調映射"
 
 msgctxt "#40865"
 msgid "HDR10 default playback"
@@ -808,8 +808,8 @@ msgid "SDR output gamut"
 msgstr "SDR 輸出色域"
 
 msgctxt "#41271"
-msgid "Choose the colour gamut for SDR video playback. Auto preserves supported native SDR and uses BT.709 for SDR conversion."
-msgstr "選擇 SDR 視訊播放的色域。自動保留支援的原生 SDR，並使用 BT.709 進行 SDR 轉換。"
+msgid "Choose the colour gamut for SDR output. Auto follows the source gamut, including during conversion to SDR. If BT.2020 is unavailable, the output uses BT.709."
+msgstr "自動模式會沿用來源的色域，轉換為 SDR 時亦然。如果無法使用 BT.2020，則以 BT.709 輸出。"
 
 msgctxt "#41272"
 msgid "BT.709"
@@ -1818,3 +1818,31 @@ msgstr "依母帶峰值"
 msgctxt "#42734"
 msgid "Use fixed profile"
 msgstr "使用固定設定檔"
+
+msgctxt "#43844"
+msgid "Circuit defaults"
+msgstr "處理鏈預設值"
+
+msgctxt "#43875"
+msgid "Profile"
+msgstr "設定檔"
+
+msgctxt "#43876"
+msgid "GPU load"
+msgstr "GPU 負載"
+
+msgctxt "#43852"
+msgid "Video output formats"
+msgstr "視訊輸出格式"
+
+msgctxt "#43857"
+msgid "Dolby Vision Master Reference format"
+msgstr "Dolby Vision Master Reference 格式"
+
+msgctxt "#43900"
+msgid "Kodi menu output"
+msgstr "Kodi 選單輸出"
+
+msgctxt "#43921"
+msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
+msgstr "Dolby Vision LLDV 4:2:2 12 位元（實驗性）"

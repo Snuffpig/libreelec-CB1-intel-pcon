@@ -24,6 +24,7 @@ struct CWinSystemGbm {
   std::shared_ptr<CDRMAtomic> m_DRM=std::make_shared<CDRMAtomic>();
   std::shared_ptr<DisplayInfo> m_info=std::make_shared<DisplayInfo>();
   bool SupportsDVOutputMode(bool) const {return true;}
+  bool SupportsKernelNativeDVMode(bool) const {return true;}
   bool SupportsNativeDVOutput(bool requireCurrentMode) const;
 };
 @ADMISSION@
@@ -63,6 +64,13 @@ int main() {
   assert(drm.staged.at("NV_CRTC_REGAMMA_DIVISOR")==17);
   assert(drm.staged.at("NV_PLANE_DEGAMMA_MULTIPLIER")==19);
   state.Restored(); assert(clones==0);
+  drm.guiColorspace=4;
+  assert(state.Capture(drm));
+  assert(state.Stage(drm,true));
+  assert(drm.staged.at("HDR_OUTPUT_METADATA")==0);
+  assert(drm.staged.at("Colorspace")==4);
+  state.Restored();
+  drm.guiColorspace.reset();
   assert(state.Capture(drm,0,true));
   assert(transportBytes.size()==24 && transportBytes[0]==3 &&
       transportBytes[1]==12 && transportBytes[2]==0);
@@ -112,7 +120,17 @@ int main() {
   assert(hdr.SupportsHDR10Conversion(false));
   hdr.m_DRM->connector.connectorType="DP";
   hdr.m_DRM->connector.props.erase("NV_HDMI_VSIF_METADATA");
+  assert(hdr.SupportsHDR10Conversion(false)); // Existing NVIDIA float route.
+  hdr.floatUsable=false;
+  assert(!hdr.SupportsHDR10Conversion(false));
+  hdr.m_DRM->connector.props["DVBRIDGE_HDR10_DEEP_COLOR"]=0;
   assert(hdr.SupportsHDR10Conversion(false));
+  hdr.m_DRM->connector.props.erase("max bpc");
+  assert(!hdr.SupportsHDR10Conversion(false));
+  hdr.m_DRM->connector.props["max bpc"]=12;
+  hdr.m_DRM->connector.props.erase("Colorspace");
+  assert(!hdr.SupportsHDR10Conversion(false));
+  hdr.m_DRM->connector.props["Colorspace"]=0;
   hdr.m_DRM->connector.props.erase("HDR_OUTPUT_METADATA");
   assert(!hdr.SupportsHDR10Conversion(false));
 }
@@ -131,7 +149,12 @@ int main() {
             folder = Path(directory)
             gamut = folder / "windowing/gbm/SDROutputGamut.h"
             gamut.parent.mkdir(parents=True)
-            gamut.write_text(source("xbmc/windowing/gbm/SDROutputGamut.h"))
+            gamut_source = source("xbmc/windowing/gbm/SDROutputGamut.h")
+            gamut.write_text(gamut_source)
+            if '#include "utils/SDROutputGamut.h"' in gamut_source:
+                policy = folder / "utils/SDROutputGamut.h"
+                policy.parent.mkdir()
+                policy.write_text(source("xbmc/utils/SDROutputGamut.h"))
             files = {'DRMObject.h': DRM_BOUNDARY,
                      'DRMConnector.h': '#include "DRMObject.h"\n',
                      'DRMAtomic.h': '#include "DRMObject.h"\n',

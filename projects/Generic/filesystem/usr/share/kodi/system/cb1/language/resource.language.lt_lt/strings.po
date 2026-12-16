@@ -248,8 +248,8 @@ msgid "Playback mode"
 msgstr "Atkūrimo režimas"
 
 msgctxt "#40864"
-msgid "Disable TV dynamic tone mapping"
-msgstr "Išjungti dinaminį TV tonų atvaizdavimą"
+msgid "Turn off TV tone mapping"
+msgstr "Išjungti TV tonų atvaizdavimą"
 
 msgctxt "#40865"
 msgid "HDR10 default playback"
@@ -808,8 +808,8 @@ msgid "SDR output gamut"
 msgstr "SDR išvesties spalvų gama"
 
 msgctxt "#41271"
-msgid "Choose the colour gamut for SDR video playback. Auto preserves supported native SDR and uses BT.709 for SDR conversion."
-msgstr "Pasirinkite spalvų gamą SDR vaizdo atkūrimui. Automatinis režimas išlaiko palaikomą savąjį SDR ir konvertuojant į SDR naudoja BT.709."
+msgid "Choose the colour gamut for SDR output. Auto follows the source gamut, including during conversion to SDR. If BT.2020 is unavailable, the output uses BT.709."
+msgstr "Automatinis režimas išlaiko šaltinio spalvų gamą ir konvertuojant į SDR. Jei BT.2020 nepasiekiama, naudojama BT.709."
 
 msgctxt "#41272"
 msgid "BT.709"
@@ -1798,3 +1798,31 @@ msgstr "Pilkieji atspalviai"
 msgctxt "#42656"
 msgid "SDR Native"
 msgstr "SDR Savasis"
+
+msgctxt "#43844"
+msgid "Circuit defaults"
+msgstr "Numatytieji grandinės nustatymai"
+
+msgctxt "#43875"
+msgid "Profile"
+msgstr "Profilis"
+
+msgctxt "#43876"
+msgid "GPU load"
+msgstr "GPU apkrova"
+
+msgctxt "#43852"
+msgid "Video output formats"
+msgstr "Vaizdo išvesties formatai"
+
+msgctxt "#43857"
+msgid "Dolby Vision Master Reference format"
+msgstr "Dolby Vision Master Reference formatas"
+
+msgctxt "#43900"
+msgid "Kodi menu output"
+msgstr "Kodi meniu išvestis"
+
+msgctxt "#43921"
+msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
+msgstr "Dolby Vision LLDV 4:2:2 12 bitų (eksperimentinis)"

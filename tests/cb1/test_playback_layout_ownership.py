@@ -114,6 +114,16 @@ int main(){
                     self.assertEqual([(v.get('condition'), v.text) for v in colors],
                                      [(lldv, 'white'), (None, 'grey')])
                     layout.remove(colors)
+                    help_note = '!String.IsEmpty(Window.Property(CB1.OutputFormatHelp))'
+                    note = layout.find("variable[@name='CB1SelectSidebarNote']")
+                    self.assertIsNotNone(note)
+                    self.assertEqual([(v.get('condition'), v.text) for v in note],
+                                     [(help_note, '$INFO[Window.Property(CB1.OutputFormatHelp)]'),
+                                      (None, '$INFO[Window.Property(CB1.LldvStatus)]')])
+                    layout.remove(note)
+                    sidebar = layout.find(".//control[label='$VAR[CB1SelectSidebarNote]']")
+                    self.assertEqual(sidebar.findtext('visible'), lldv + ' | ' + help_note)
+                    sidebar.find('visible').text = lldv
                     simple = ET.parse(tree/'addons/skin.estuary/xml/Includes.xml').find(
                         ".//include[@name='DefaultSimpleListLayout']")
                     self.assertEqual(simple.findtext("param[@name='fontcolor']"), 'grey')
@@ -167,8 +177,11 @@ int main(){
         self.assertEqual(output.findtext('level'), '3')
         self.assertEqual([o.text for o in output.findall('constraints/options/option')], ['0', '1'])
         self.assertIsNone(fallback, 'Master circuit switching is no longer a control')
-        for node in (output,):
-            self.assertEqual(node.findtext("dependencies/dependency[@setting='dvbridge.outputmode']"), '4')
+        self.assertEqual(output.findtext('visible'), 'false')
+        formats = settings.find(".//setting[@id='dvbridge.outputformats']")
+        self.assertEqual(formats.get('type'), 'action')
+        dialog = (tree / 'xbmc/dialogs/DVPlaybackModes.cpp').read_text()
+        self.assertIn('{"output-formats","dvbridge.masteroutput","live"}', dialog)
 
     def test_l2_trim_override_is_expert_opt_in_for_the_supported_dv_circuits(self):
         tree = Path(os.environ['KODI_NATIVE_SOURCE_TREE'])

@@ -248,8 +248,8 @@ msgid "Playback mode"
 msgstr "Chế độ phát"
 
 msgctxt "#40864"
-msgid "Disable TV dynamic tone mapping"
-msgstr "Tắt ánh xạ tông động của TV"
+msgid "Turn off TV tone mapping"
+msgstr "Tắt ánh xạ tông của TV"
 
 msgctxt "#40865"
 msgid "HDR10 default playback"
@@ -808,8 +808,8 @@ msgid "SDR output gamut"
 msgstr "Gam màu đầu ra SDR"
 
 msgctxt "#41271"
-msgid "Choose the colour gamut for SDR video playback. Auto preserves supported native SDR and uses BT.709 for SDR conversion."
-msgstr "Chọn gam màu khi phát video SDR. Tự động giữ SDR nguyên bản được hỗ trợ và dùng BT.709 cho chuyển đổi SDR."
+msgid "Choose the colour gamut for SDR output. Auto follows the source gamut, including during conversion to SDR. If BT.2020 is unavailable, the output uses BT.709."
+msgstr "Chế độ tự động giữ dải màu của nguồn, kể cả khi chuyển đổi sang SDR. Nếu không dùng được BT.2020, đầu ra sẽ dùng BT.709."
 
 msgctxt "#41272"
 msgid "BT.709"
@@ -1798,3 +1798,31 @@ msgstr "Thang xám"
 msgctxt "#42656"
 msgid "SDR Native"
 msgstr "SDR Nguyên bản"
+
+msgctxt "#43844"
+msgid "Circuit defaults"
+msgstr "Thiết lập mặc định của mạch"
+
+msgctxt "#43875"
+msgid "Profile"
+msgstr "Hồ sơ"
+
+msgctxt "#43876"
+msgid "GPU load"
+msgstr "Tải GPU"
+
+msgctxt "#43852"
+msgid "Video output formats"
+msgstr "Định dạng đầu ra video"
+
+msgctxt "#43857"
+msgid "Dolby Vision Master Reference format"
+msgstr "Định dạng Dolby Vision Master Reference"
+
+msgctxt "#43900"
+msgid "Kodi menu output"
+msgstr "Đầu ra menu Kodi"
+
+msgctxt "#43921"
+msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
+msgstr "Dolby Vision LLDV 4:2:2 12 bit (thử nghiệm)"

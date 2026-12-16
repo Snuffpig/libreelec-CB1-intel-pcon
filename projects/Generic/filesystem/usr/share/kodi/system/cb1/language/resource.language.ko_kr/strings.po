@@ -248,8 +248,8 @@ msgid "Playback mode"
 msgstr "재생 모드"
 
 msgctxt "#40864"
-msgid "Disable TV dynamic tone mapping"
-msgstr "TV 동적 톤 매핑 비활성화"
+msgid "Turn off TV tone mapping"
+msgstr "TV 톤 매핑 비활성화"
 
 msgctxt "#40865"
 msgid "HDR10 default playback"
@@ -808,8 +808,8 @@ msgid "SDR output gamut"
 msgstr "SDR 출력 색역"
 
 msgctxt "#41271"
-msgid "Choose the colour gamut for SDR video playback. Auto preserves supported native SDR and uses BT.709 for SDR conversion."
-msgstr "SDR 영상 재생 색역을 선택합니다. 자동은 지원되는 네이티브 SDR을 유지하며 SDR 변환에는 BT.709를 사용합니다."
+msgid "Choose the colour gamut for SDR output. Auto follows the source gamut, including during conversion to SDR. If BT.2020 is unavailable, the output uses BT.709."
+msgstr "자동 모드는 SDR로 변환할 때도 원본의 색역을 따릅니다. BT.2020을 사용할 수 없으면 BT.709로 출력합니다."
 
 msgctxt "#41272"
 msgid "BT.709"
@@ -1818,3 +1818,31 @@ msgstr "마스터링 피크 기준"
 msgctxt "#42734"
 msgid "Use fixed profile"
 msgstr "고정 프로필 사용"
+
+msgctxt "#43844"
+msgid "Circuit defaults"
+msgstr "회로 기본 설정"
+
+msgctxt "#43875"
+msgid "Profile"
+msgstr "프로필"
+
+msgctxt "#43876"
+msgid "GPU load"
+msgstr "GPU 부하"
+
+msgctxt "#43852"
+msgid "Video output formats"
+msgstr "비디오 출력 형식"
+
+msgctxt "#43857"
+msgid "Dolby Vision Master Reference format"
+msgstr "Dolby Vision Master Reference 형식"
+
+msgctxt "#43900"
+msgid "Kodi menu output"
+msgstr "Kodi 메뉴 출력"
+
+msgctxt "#43921"
+msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
+msgstr "Dolby Vision LLDV 4:2:2 12비트 (실험적)"

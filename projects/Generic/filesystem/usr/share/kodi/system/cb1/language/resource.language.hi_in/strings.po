@@ -248,8 +248,8 @@ msgid "Playback mode"
 msgstr "प्लेबैक मोड"
 
 msgctxt "#40864"
-msgid "Disable TV dynamic tone mapping"
-msgstr "TV की डायनामिक टोन मैपिंग बंद करें"
+msgid "Turn off TV tone mapping"
+msgstr "TV की टोन मैपिंग बंद करें"
 
 msgctxt "#40865"
 msgid "HDR10 default playback"
@@ -808,8 +808,8 @@ msgid "SDR output gamut"
 msgstr "SDR आउटपुट रंग विस्तार"
 
 msgctxt "#41271"
-msgid "Choose the colour gamut for SDR video playback. Auto preserves supported native SDR and uses BT.709 for SDR conversion."
-msgstr "SDR वीडियो प्लेबैक का रंग विस्तार चुनें। स्वतः समर्थित मूल SDR रखता है और SDR रूपांतरण के लिए BT.709 उपयोग करता है।"
+msgid "Choose the colour gamut for SDR output. Auto follows the source gamut, including during conversion to SDR. If BT.2020 is unavailable, the output uses BT.709."
+msgstr "स्वचालित मोड SDR में बदलते समय भी स्रोत का रंग विस्तार बनाए रखता है। BT.2020 उपलब्ध न होने पर BT.709 का उपयोग होता है।"
 
 msgctxt "#41272"
 msgid "BT.709"
@@ -1798,3 +1798,31 @@ msgstr "धूसर रंग"
 msgctxt "#42656"
 msgid "SDR Native"
 msgstr "SDR मूल"
+
+msgctxt "#43844"
+msgid "Circuit defaults"
+msgstr "सर्किट की डिफ़ॉल्ट सेटिंग"
+
+msgctxt "#43875"
+msgid "Profile"
+msgstr "प्रोफ़ाइल"
+
+msgctxt "#43876"
+msgid "GPU load"
+msgstr "GPU का लोड"
+
+msgctxt "#43852"
+msgid "Video output formats"
+msgstr "वीडियो आउटपुट फ़ॉर्मैट"
+
+msgctxt "#43857"
+msgid "Dolby Vision Master Reference format"
+msgstr "Dolby Vision Master Reference फ़ॉर्मैट"
+
+msgctxt "#43900"
+msgid "Kodi menu output"
+msgstr "Kodi मेन्यू आउटपुट"
+
+msgctxt "#43921"
+msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
+msgstr "Dolby Vision LLDV 4:2:2 12-बिट (प्रायोगिक)"

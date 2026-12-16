@@ -83,7 +83,7 @@ bool AcceptsBaseToneCurve(const VideoPicture& picture, const Capabilities& caps)
 bool FinishOutputCurveSwitch(uint64_t,uint64_t,bool){return false;}
 struct Selection {DVBRIDGE::OutputRoute route=DVBRIDGE::OutputRoute::Vanilla;
  DVBRIDGE::Policy policy;DVBRIDGE::OutputReason reason=DVBRIDGE::OutputReason::None;
- uint64_t lldvEdidGeneration{};unsigned lldvRgbScanoutBits{8};
+ uint64_t lldvEdidGeneration{};unsigned lldvRgbScanoutBits{8},hdr10Reference42212{};
  struct Curve {uint64_t revision;};std::optional<Curve> curve;};
 struct CDVBridgeGLES {
  bool PlayerLed()const{return false;}
@@ -95,8 +95,8 @@ struct CDVBridgeGLES {
   bool FenceLastUse(){++fences;return true;}
   bool Close(){++closed;gl=false;return true;}
  };
- bool rebindHDR=false,rebindSDR=false;
- void Cancel(){} bool RebindOutputSurface(bool hdr10,bool sdr=false,unsigned=0){rebindHDR=hdr10;rebindSDR=sdr;return true;}
+ bool rebindHDR=false,rebindSDR=false,rebindPacked=false;
+ void Cancel(){} bool RebindOutputSurface(bool hdr10,bool sdr,unsigned,bool packed){rebindHDR=hdr10;rebindSDR=sdr;rebindPacked=packed;return true;}
  template<class... T> Binding SelectionIdentity(T...){return {};}
 };
 struct State {bool captured=false; bool Captured()const{return captured;}
@@ -129,6 +129,12 @@ struct CWinSystemGbmGLESContext : CWinSystemGbmEGLContext {
  enum class SDRBT2020Support { Available };
  SDRBT2020Support GetSDRBT2020Support()const{return SDRBT2020Support::Available;}
  bool SDRBT2020DeepColorSupported()const{return false;}
+ unsigned SDRHDMIOutputDepth()const{return 0;}
+ unsigned SDRHDMIOutputFormat(bool = false)const{return 0;}
+ int SDRScanoutDepth(bool)const{return 8;}
+ bool RejectSDRHDMIFormat(unsigned format){assert(format==0);return false;}
+ bool RejectHDR10Reference42212(bool requested){assert(!requested);return false;}
+ bool HasFloatOutput()const{return false;}
  bool m_sdrBT2020Rejected{};
  std::pair<uint64_t,std::string> m_sdrBT2020OutputKey,m_pendingSDRBT2020OutputKey;
  std::pair<uint64_t,std::string> SDRBT2020OutputKey()const{return {1,"mode"};}
@@ -181,6 +187,7 @@ struct CWinSystemGbmGLESContext : CWinSystemGbmEGLContext {
  bool CompleteDVBridgePage(){return completeOK;}
  bool RecoverDVActivation(){return recoveryOK;}
  void ResetDVActivation(const VideoPicture*){}
+ void RefreshNativeDVCapability(){}
  Capabilities GetDVOutputCapabilities(const VideoPicture*){return capabilities;}
  Capabilities GetDVOutputCapabilities(const VideoPicture*,DVBRIDGE::Preferences){return capabilities;}
  Selection SelectedDVOutput(const VideoPicture*){return m_dvSelection;}
@@ -188,10 +195,17 @@ struct CWinSystemGbmGLESContext : CWinSystemGbmEGLContext {
  bool PollRejectedDVSurface(){return pollOK;}
  bool RejectDVOutputSurface(){return true;}
  bool EndDVBridge(){return restoreOK;}
- void SetColorimetry(const VideoPicture*){}
+ void SetColorimetry(const VideoPicture*,bool=false){}
  bool SetHDR(const VideoPicture* picture){++ordinaryStages;return picture && picture->color_transfer;}
  bool SetGuiCompositing(int color){m_guiCompositing=color!=0;return true;}
  bool SetVideoOutput(const VideoPicture*);
+ bool guiDolbyOwned=false, guiRestoreOK=true;
+ bool GuiDolbyOwnsOutput() const{return guiDolbyOwned;}
+ bool LeaveGuiOutputForModeset(){
+  if(!guiRestoreOK)return false;
+  guiDolbyOwned=false;
+  return true;
+ }
  bool StageCB1ConnectorPreferences(bool){return true;}
  bool PrepareOrdinaryDVOutput(const VideoPicture*);
  bool RetireDVContext();
@@ -225,6 +239,15 @@ int main(){
   expect(!window.PrepareDVOutputFrame(picture) && DVBRIDGE::lastStage==stages[gate],
          std::string("preparation identifies deferred gate ")+stages[gate]);
   expect(window.native==0 && window.stages==0,"deferred gate does not activate output");
+ }
+ {
+  CWinSystemGbmGLESContext window; VideoPicture picture;
+  window.guiDolbyOwned=true; window.guiRestoreOK=false;
+  expect(!window.SetVideoOutput(&picture) && window.native==0 && window.guiDolbyOwned,
+         "refused menu restoration preserves ownership and blocks the ordinary output");
+  window.guiRestoreOK=true;
+  expect(window.SetVideoOutput(&picture) && window.native==1 && !window.guiDolbyOwned,
+         "ordinary output takes ownership after menu Dolby Vision retires");
  }
  for(auto hdr : {StreamHdrType::HDR_TYPE_NONE,StreamHdrType::HDR_TYPE_HDR10,StreamHdrType::HDR_TYPE_HLG}) {
   VideoPicture picture;picture.hdrType=hdr;picture.color_transfer=hdr==StreamHdrType::HDR_TYPE_NONE?0:18;
@@ -280,7 +303,7 @@ int main(){
   window.m_dvBridge=std::make_unique<CDVBridgeGLES>();
   window.m_dvContext=std::make_shared<CDVBridgeGLES::Context>();
   expect(window.SetVideoOutput(&picture) && window.depth==8 &&
-         window.m_dvBridge->rebindHDR && window.m_dvBridge->rebindSDR,
+         window.m_dvBridge->rebindHDR && window.m_dvBridge->rebindSDR && !window.m_dvBridge->rebindPacked,
          "SDR transaction forwards native drawable identity to retained RGB renderer");
  }
  // A successful session can outlive a rejected surface: rollback restores the

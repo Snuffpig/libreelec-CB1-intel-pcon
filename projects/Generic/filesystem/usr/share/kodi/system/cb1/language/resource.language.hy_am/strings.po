@@ -248,8 +248,8 @@ msgid "Playback mode"
 msgstr "Նվագարկման ռեժիմ"
 
 msgctxt "#40864"
-msgid "Disable TV dynamic tone mapping"
-msgstr "Անջատել հեռուստացույցի դինամիկ տոնային քարտեզագրումը"
+msgid "Turn off TV tone mapping"
+msgstr "Անջատել հեռուստացույցի տոնային քարտեզագրումը"
 
 msgctxt "#40865"
 msgid "HDR10 default playback"
@@ -808,8 +808,8 @@ msgid "SDR output gamut"
 msgstr "SDR ելքի գունային տիրույթ"
 
 msgctxt "#41271"
-msgid "Choose the colour gamut for SDR video playback. Auto preserves supported native SDR and uses BT.709 for SDR conversion."
-msgstr "Ընտրեք SDR տեսանյութերի նվագարկման գունային տիրույթը։ Ինքնաշխատը պահպանում է աջակցվող բնիկ SDR-ը և SDR փոխարկման համար օգտագործում BT.709։"
+msgid "Choose the colour gamut for SDR output. Auto follows the source gamut, including during conversion to SDR. If BT.2020 is unavailable, the output uses BT.709."
+msgstr "Ինքնաշխատ ռեժիմը պահպանում է աղբյուրի գունային գամման, նաև SDR-ի փոխարկելիս։ Եթե BT.2020-ը հասանելի չէ, օգտագործվում է BT.709-ը։"
 
 msgctxt "#41272"
 msgid "BT.709"
@@ -1798,3 +1798,31 @@ msgstr "Մոխրագույն սանդղակ"
 msgctxt "#42656"
 msgid "SDR Native"
 msgstr "SDR Բնիկ"
+
+msgctxt "#43844"
+msgid "Circuit defaults"
+msgstr "Շղթայի լռելյայն կարգավորումներ"
+
+msgctxt "#43875"
+msgid "Profile"
+msgstr "Պրոֆիլ"
+
+msgctxt "#43876"
+msgid "GPU load"
+msgstr "GPU-ի բեռնվածություն"
+
+msgctxt "#43852"
+msgid "Video output formats"
+msgstr "Տեսաելքի ձևաչափեր"
+
+msgctxt "#43857"
+msgid "Dolby Vision Master Reference format"
+msgstr "Dolby Vision Master Reference ձևաչափ"
+
+msgctxt "#43900"
+msgid "Kodi menu output"
+msgstr "Kodi-ի ընտրացանկի ելք"
+
+msgctxt "#43921"
+msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
+msgstr "Dolby Vision LLDV 4:2:2 12 բիթ (փորձնական)"

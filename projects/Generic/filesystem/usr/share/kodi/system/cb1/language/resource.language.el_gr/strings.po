@@ -248,8 +248,8 @@ msgid "Playback mode"
 msgstr "Λειτουργία αναπαραγωγής"
 
 msgctxt "#40864"
-msgid "Disable TV dynamic tone mapping"
-msgstr "Απενεργοποίηση δυναμικής χαρτογράφησης τόνων της TV"
+msgid "Turn off TV tone mapping"
+msgstr "Απενεργοποιήστε τη χαρτογράφηση τόνων της τηλεόρασης"
 
 msgctxt "#40865"
 msgid "HDR10 default playback"
@@ -808,8 +808,8 @@ msgid "SDR output gamut"
 msgstr "Χρωματική γκάμα εξόδου SDR"
 
 msgctxt "#41271"
-msgid "Choose the colour gamut for SDR video playback. Auto preserves supported native SDR and uses BT.709 for SDR conversion."
-msgstr "Επιλέξτε τη χρωματική γκάμα για αναπαραγωγή βίντεο SDR. Το Αυτόματο διατηρεί το υποστηριζόμενο εγγενές SDR και χρησιμοποιεί BT.709 για μετατροπή σε SDR."
+msgid "Choose the colour gamut for SDR output. Auto follows the source gamut, including during conversion to SDR. If BT.2020 is unavailable, the output uses BT.709."
+msgstr "Η αυτόματη λειτουργία ακολουθεί τη χρωματική γκάμα της πηγής, ακόμη και κατά τη μετατροπή σε SDR. Αν το BT.2020 δεν είναι διαθέσιμο, χρησιμοποιείται το BT.709."
 
 msgctxt "#41272"
 msgid "BT.709"
@@ -1798,3 +1798,31 @@ msgstr "Κλίμακα του γκρι"
 msgctxt "#42656"
 msgid "SDR Native"
 msgstr "SDR Εγγενές"
+
+msgctxt "#43844"
+msgid "Circuit defaults"
+msgstr "Προεπιλογές κυκλώματος"
+
+msgctxt "#43875"
+msgid "Profile"
+msgstr "Προφίλ"
+
+msgctxt "#43876"
+msgid "GPU load"
+msgstr "Φόρτος GPU"
+
+msgctxt "#43852"
+msgid "Video output formats"
+msgstr "Μορφές εξόδου βίντεο"
+
+msgctxt "#43857"
+msgid "Dolby Vision Master Reference format"
+msgstr "Μορφή Dolby Vision Master Reference"
+
+msgctxt "#43900"
+msgid "Kodi menu output"
+msgstr "Έξοδος μενού Kodi"
+
+msgctxt "#43921"
+msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
+msgstr "Dolby Vision LLDV 4:2:2 12 bit (πειραματικό)"

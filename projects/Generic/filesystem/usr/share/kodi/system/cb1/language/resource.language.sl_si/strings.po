@@ -248,8 +248,8 @@ msgid "Playback mode"
 msgstr "Način predvajanja"
 
 msgctxt "#40864"
-msgid "Disable TV dynamic tone mapping"
-msgstr "Onemogoči dinamično tonsko preslikavo TV"
+msgid "Turn off TV tone mapping"
+msgstr "Onemogoči tonsko preslikavo TV"
 
 msgctxt "#40865"
 msgid "HDR10 default playback"
@@ -808,8 +808,8 @@ msgid "SDR output gamut"
 msgstr "Barvni obseg izhoda SDR"
 
 msgctxt "#41271"
-msgid "Choose the colour gamut for SDR video playback. Auto preserves supported native SDR and uses BT.709 for SDR conversion."
-msgstr "Izberite barvni obseg za predvajanje videa SDR. Samodejno ohrani podprti izvorni SDR in za pretvorbo v SDR uporablja BT.709."
+msgid "Choose the colour gamut for SDR output. Auto follows the source gamut, including during conversion to SDR. If BT.2020 is unavailable, the output uses BT.709."
+msgstr "Samodejni način sledi barvnemu obsegu vira tudi pri pretvorbi v SDR. Če BT.2020 ni na voljo, se uporabi BT.709."
 
 msgctxt "#41272"
 msgid "BT.709"
@@ -1798,3 +1798,31 @@ msgstr "Sivine"
 msgctxt "#42656"
 msgid "SDR Native"
 msgstr "SDR Izvorno"
+
+msgctxt "#43844"
+msgid "Circuit defaults"
+msgstr "Privzete nastavitve obdelave"
+
+msgctxt "#43875"
+msgid "Profile"
+msgstr "Profil"
+
+msgctxt "#43876"
+msgid "GPU load"
+msgstr "Obremenitev GPU"
+
+msgctxt "#43852"
+msgid "Video output formats"
+msgstr "Oblike videoizhoda"
+
+msgctxt "#43857"
+msgid "Dolby Vision Master Reference format"
+msgstr "Oblika zapisa Dolby Vision Master Reference"
+
+msgctxt "#43900"
+msgid "Kodi menu output"
+msgstr "Izhod menija Kodi"
+
+msgctxt "#43921"
+msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
+msgstr "Dolby Vision LLDV 4:2:2 12 bitov (poskusno)"

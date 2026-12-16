@@ -5,7 +5,13 @@
 #include <optional>
 #include <string>
 #include <vector>
-inline constexpr auto SDR_BT2020_DEEP_COLOR="CB1_SDR_BT2020_DEEP_COLOR";
+#include "windowing/gbm/SDROutputGamut.h"
+using KODI::WINDOWING::GBM::SDR_BT2020_DEEP_COLOR;
+using KODI::WINDOWING::GBM::SDR_HDMI_FORMAT;
+using KODI::WINDOWING::GBM::SDRHDMIAMDGuard;
+using KODI::WINDOWING::GBM::SDRHDMIColorFormatName;
+using KODI::WINDOWING::GBM::SDRHDMIExactDepth;
+using KODI::WINDOWING::GBM::SDRHDMIYcbcr;
 inline constexpr int DVBRIDGE_GAMUT_BT2020=3;
 struct CDRMPropertyBlob {
  CDRMPropertyBlob()=default;CDRMPropertyBlob(int,void*,int){}
@@ -31,6 +37,7 @@ struct CDRMUtils {virtual ~CDRMUtils()=default;};
 struct CDRMAtomic : CDRMUtils {
  CDRMConnector connector;std::map<std::string,uint64_t> pending;bool addSuccess=true;
  CDRMConnector* GetConnector(){return &connector;}
+ std::optional<uint64_t> GuiHDRBaseline(const CDRMObject*,std::string_view)const{return {};}
  int GetFileDescriptor(){return 1;}
  bool amd=false;
  bool HasQuirk(int quirk) const{return amd && quirk==QUIRK_AMD_HDR10_HDMI_AUTO_FORMAT;}
@@ -46,7 +53,10 @@ Blob* drmModeGetPropertyBlob(int,uint64_t){return nullptr;}void drmModeFreePrope
 struct CWinSystemGbmGLESContext {
  std::shared_ptr<CDRMUtils> m_DRM=std::make_shared<CDRMAtomic>();
  CDVBridgeState m_dvState,m_cb1ConnectorState;
- struct{struct{struct{int gamut=1;}sdr;}policy;}m_dvSelection;
+ struct{struct{struct{int gamut=1;}sdr;}policy;unsigned hdr10Reference42212=0;}m_dvSelection;
+ unsigned exactSdrDepth=0;
+ unsigned SDRHDMIOutputFormat(bool = false) const {return exactSdrDepth;}
+ uint64_t NativeSDRHDMIFormatGuard(unsigned) const {return 0;}
  bool SDRBT2020DeepColorSupported() const {
   const auto drm=std::dynamic_pointer_cast<CDRMAtomic>(m_DRM);
   return drm->connector.SupportsProperty(SDR_BT2020_DEEP_COLOR);
@@ -72,6 +82,8 @@ struct CWinSystemGbmGLESContext {
  void SetHDR(std::nullptr_t){assert(false);}
  bool CaptureCB1ConnectorPreferences();bool StageCB1ConnectorPreferences(bool);
  bool StageTransportPreferences();bool ConnectorPreferencesAllowed() const;
+ bool GuiDolbyOwnsOutput()const{return false;}
+ bool GuiDolbyLimited()const{return false;}
  std::optional<bool> TransportLimitedColor() const;
  std::optional<uint64_t> RestoredConnectorProperty(const char*) const;
  void CompleteCB1ConnectorRestore();
@@ -150,13 +162,13 @@ int main(){
  assert(!w.m_cb1ConnectorState.Captured() && !w.m_cb1LimitedRange && !w.m_cb1OrdinaryLimitedRange);
  assert(!w.m_cb1LimitedBroadcastRange && !w.m_hdr10AutoColorFormat);
  for (bool limited : {false,true}) {
-  for (int device : {0,1,2,3,4,5}) {
+  for (int device : {0,1,2,3,4,5,6}) {
    CWinSystemGbmGLESContext hdr;
    auto native=std::dynamic_pointer_cast<CDRMAtomic>(hdr.m_DRM);
    native->amd=device!=1;
    native->connector=drm.connector;
-   native->connector.type=device==2 ? "DP" : "HDMI-A";
-   if (device!=3) native->connector.cache["DVBRIDGE_HDR10_DEEP_COLOR"]=0;
+   native->connector.type=device==2 || device==6 ? "DP" : "HDMI-A";
+   if (device!=3 && device!=6) native->connector.cache["DVBRIDGE_HDR10_DEEP_COLOR"]=0;
    if (device==4) native->connector.enums["color format"].erase("AUTO");
    if (device==5) native->connector.cache.erase("Broadcast RGB");
    hdr.requestedLimited=limited;
@@ -167,7 +179,7 @@ int main(){
    native->Commit(true);
    hdr.m_hdrConversion=true;
    assert(hdr.StageTransportPreferences());
-   const bool automatic=device==0;
+   const bool automatic=device==0 || device==2;
    assert(hdr.TransportLimitedColor()==(limited && !automatic));
    assert(native->pending.at("color format")==uint64_t(automatic ? 0 : 1));
    assert(native->pending.at("max bpc")==12);
@@ -227,6 +239,36 @@ int main(){
  wire->Commit(false);assert(wide422.m_cb1ConnectorState.Captured());
  assert(wide422.StageCB1ConnectorPreferences(true));wire->Commit(true);wide422.CompleteCB1ConnectorRestore();
  assert(wire->connector.cache.at("color format")==0 && !wide422.m_convertedSDRYuv422);
+ // Exact converted SDR depth selects RGB and overrides the wide-SDR guard.
+ CWinSystemGbmGLESContext exact;
+ auto exactDrm=std::dynamic_pointer_cast<CDRMAtomic>(exact.m_DRM);
+ exactDrm->connector=drm.connector;
+ exactDrm->connector.cache[SDR_BT2020_DEEP_COLOR]=0;
+ exact.m_sdrConversion=true;
+ exact.m_dvSelection.policy.sdr.gamut=DVBRIDGE_GAMUT_BT2020;
+ exact.wideYuv422=true;
+ assert(exact.CaptureCB1ConnectorPreferences());
+ for (unsigned depth : {8,10}) {
+  exact.exactSdrDepth=depth;
+  assert(exact.StageCB1ConnectorPreferences(false) && !exact.m_convertedSDRYuv422);
+  assert(exactDrm->pending.at("color format")==1 && exactDrm->pending.at("max bpc")==depth);
+  assert(exactDrm->pending.at(SDR_BT2020_DEEP_COLOR)==(depth==8 ? 2 : 3));
+  exactDrm->Commit(true);
+ }
+ assert(exact.StageCB1ConnectorPreferences(true));
+ assert(exactDrm->pending.at("color format")==3 && exactDrm->pending.at("max bpc")==8 &&
+        exactDrm->pending.at(SDR_BT2020_DEEP_COLOR)==0);
+ exactDrm->Commit(true);
+ // Packed and non-packed HDR10 reserve different carrier depths.
+ exact.m_sdrConversion=false;
+ exact.m_hdrConversion=true;
+ for (unsigned carrier : {8,16}) {
+  exact.m_dvSelection.hdr10Reference42212=carrier;
+  assert(exact.StageCB1ConnectorPreferences(false) && exact.TransportLimitedColor()==false);
+  assert(exactDrm->pending.at("color format")==uint64_t(carrier==8 ? 1 : 3));
+  assert(exactDrm->pending.at("max bpc")==uint64_t(carrier==8 ? 8 : 12));
+  exactDrm->Commit(false);
+ }
  // A DV circuit must own its transport even if an earlier converted frame was staged.
  assert(wide422.m_dvState.CaptureColorPreferences(*wire,8));
  wide422.m_hdrConversion=wide422.m_sdrConversion=false;

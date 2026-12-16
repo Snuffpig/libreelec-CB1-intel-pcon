@@ -248,8 +248,8 @@ msgid "Playback mode"
 msgstr "Modd chwarae"
 
 msgctxt "#40864"
-msgid "Disable TV dynamic tone mapping"
-msgstr "Analluogi mapio tôn deinamig TV"
+msgid "Turn off TV tone mapping"
+msgstr "Analluogi mapio tôn TV"
 
 msgctxt "#40865"
 msgid "HDR10 default playback"
@@ -808,8 +808,8 @@ msgid "SDR output gamut"
 msgstr "Gamut lliw allbwn SDR"
 
 msgctxt "#41271"
-msgid "Choose the colour gamut for SDR video playback. Auto preserves supported native SDR and uses BT.709 for SDR conversion."
-msgstr "Dewiswch y gamut lliw ar gyfer chwarae fideo SDR. Mae Awtomatig yn cadw SDR brodorol a gefnogir ac yn defnyddio BT.709 ar gyfer trosi i SDR."
+msgid "Choose the colour gamut for SDR output. Auto follows the source gamut, including during conversion to SDR. If BT.2020 is unavailable, the output uses BT.709."
+msgstr "Mae’r modd awtomatig yn dilyn ystod lliw’r ffynhonnell, gan gynnwys wrth drosi i SDR. Os nad yw BT.2020 ar gael, defnyddir BT.709."
 
 msgctxt "#41272"
 msgid "BT.709"
@@ -1798,3 +1798,31 @@ msgstr "Graddlwyd"
 msgctxt "#42656"
 msgid "SDR Native"
 msgstr "SDR Brodorol"
+
+msgctxt "#43844"
+msgid "Circuit defaults"
+msgstr "Gosodiadau diofyn y gylched"
+
+msgctxt "#43875"
+msgid "Profile"
+msgstr "Proffil"
+
+msgctxt "#43876"
+msgid "GPU load"
+msgstr "Llwyth y GPU"
+
+msgctxt "#43852"
+msgid "Video output formats"
+msgstr "Fformatau allbwn fideo"
+
+msgctxt "#43857"
+msgid "Dolby Vision Master Reference format"
+msgstr "Fformat Dolby Vision Master Reference"
+
+msgctxt "#43900"
+msgid "Kodi menu output"
+msgstr "Allbwn dewislen Kodi"
+
+msgctxt "#43921"
+msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
+msgstr "Dolby Vision LLDV 4:2:2 12 did (arbrofol)"

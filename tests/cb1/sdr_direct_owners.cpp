@@ -34,10 +34,14 @@ extern "C" {
 #include "cores/VideoPlayer/DVDCodecs/Video/DVPlaybackInfo.h"
 #include "utils/DVBridgeDiagnosticState.h"
 #include "utils/Crc32.h"
+#include "utils/SDROutputGamut.h"
 #include "utils/DVBridgeLldv.h"
 #include "cores/VideoProcessingInfo.h"
 #include "cores/VideoSourceSideData.h"
-namespace KODI::RENDERING::CAPTURE {struct ReadbackBuffer; struct StudioFrameIdentity; struct StudioReferenceCarrier; struct CaptureRequest {};}
+#include "rendering/capture/CaptureTypes.h"
+#include "rendering/capture/StudioVideoAnalyzer.h"
+namespace KODI::RENDERING::CAPTURE {struct ReadbackBuffer; struct CaptureRequest {};}
+class StudioGpuPreview {};
 #include "cores/VideoPlayer/CB1ToneCurveColor.h"
 #include "cores/VideoPlayer/CB1ProcessingConfig.h"
 bool dvbridge_renderer_supports_reference_curve(dvbridge_renderer*){return false;}
@@ -145,6 +149,16 @@ bool CDVBridgeGLES::Failure(const char*){return false;}
 void CDVBridgeGLES::BeginDiagnosticStream(uint64_t){}
 void CDVBridgeGLES::CountPresentation(bool,uint64_t,uint64_t){}
 void CDVBridgeGLES::ReportHDR10Plus(){}
+void CDVBridgeGLES::CollectStudioAnalyzer(){assert(false);}
+std::array<float, 3> CDVBridgeGLES::StudioDynamicPeak() const { return {}; }
+void CDVBridgeGLES::FinishStudioAnalyzer(bool, float, bool, std::optional<std::array<float, 3>> prepared)
+{
+  assert(!m_analyzerPending);
+  if (prepared)
+    assert(*prepared == StudioDynamicPeak());
+}
+bool CDVBridgeGLES::EnsurePacked422Carrier(){assert(false);return false;}
+bool CDVBridgeGLES::BlitPacked422Carrier(){assert(false);return false;}
 bool CDVBridgeGLES::Presented(bool){return false;}
 bool CDVBridgeGLES::PollReady(){return m_prepared;}
 bool CDVBridgeGLES::Prepare(const Layer&,const Layer*,const CDVMetadataBuffer&,dvbridge_geometry,bool,const CB1::Processing::Config*){return false;}
@@ -157,6 +171,8 @@ bool CDVBridgeGLES::PreparePlayerLed(const pl_frame&,const CDVMetadataBuffer&,
 const dvbridge_hdr10_policy_output*CDVBridgeGLES::HDR10Output()const{return &pending;}
 extern "C" {
 void cb1_hdr10plus_analysis_commit_scene(cb1_hdr10plus_analysis*){assert(false);}
+bool dvbridge_renderer_begin_studio_analyzer(dvbridge_renderer*,const dvbridge_identity*){assert(false);return false;}
+bool dvbridge_render_hdr10_policy_pack422(dvbridge_renderer*,pl_tex){assert(false);return false;}
 void dvbridge_renderer_set_l2_trims_disabled(dvbridge_renderer*,bool){}
 void dvbridge_renderer_set_cmv40(dvbridge_renderer*,const cb1_cmv40_options*){}
 void dvbridge_renderer_set_optimized_dv(dvbridge_renderer*,bool){}
@@ -167,6 +183,7 @@ void dvbridge_renderer_begin_studio_peak(dvbridge_renderer* renderer,const dvbri
 void dvbridge_renderer_set_fel_filter(dvbridge_renderer*,dvbridge_fel_filter){}
 void dvbridge_renderer_set_processing_optimizations(dvbridge_renderer*,bool){}
 void dvbridge_renderer_set_overlay_visible(dvbridge_renderer*,bool){}
+void dvbridge_renderer_set_overlay_visibility(dvbridge_renderer*,bool,bool){assert(false);}
 bool dvbridge_render_sdr_policy_direct_eligible(const dvbridge_renderer*,const dvbridge_policy*,const dvbridge_identity*,const pl_frame*,const void*,size_t,double,double,dvbridge_geometry,pl_tex,unsigned){++queryCalls;return queryOK;}
 bool dvbridge_render_hdr10_policy_direct(dvbridge_renderer*,const dvbridge_policy* p,const dvbridge_identity*id,const pl_frame*,const void*,size_t,double,double,dvbridge_geometry,pl_tex target,bool,bool,unsigned){++directCalls;pending.identity=*id;pending.policy=*p;pending.final_target=target;return drawOK;}
 bool dvbridge_render_sdr_policy_rgb(dvbridge_renderer*,const dvbridge_policy*p,const dvbridge_identity*id,const pl_frame*,const void*,size_t,double,double,dvbridge_geometry){++stagedCalls;pending.identity=*id;pending.policy=*p;return drawOK;}
@@ -336,7 +353,7 @@ int main(){
  dvbridge_policy policy=prefs.Policy();
  auto prepare=[&](bool packed=true){return r.PrepareFrame(base,nullptr,metadata,geometry,prefs,packed,&policy,false);};
  assert(prepare()==CDVBridgeGLES::FrameStatus::Ready&&directCalls==1&&!stagedCalls&&!resolveCalls&&fences==1&&releaseCalls==2);
- assert(!DVBRIDGE::StreamTelemetry::publications&&r.ResolveHDR10(false));
+ assert(!DVBRIDGE::StreamTelemetry::publications&&r.ResolveHDR10(false,false));
  auto submission=r.m_submission;auto stale=submission;++stale.sequence;assert(!r.Presented(true,stale)&&!commitCalls);
  stale=submission;stale.target=reinterpret_cast<pl_tex>(3);assert(!r.Presented(true,stale)&&!commitCalls);
  stale=submission;++stale.identity.revision;assert(!r.Presented(true,stale)&&!commitCalls);
@@ -348,35 +365,35 @@ int main(){
  auto prior=r.m_committedBinding;assert(DVBRIDGE::StreamTelemetry::accepted.output.sdrHDRInputUsed==0);
  unsigned framebuffer,bits; // Paused movie refresh after blending final SDR GUI.
  ++base.binding.picture;assert(metadata.Assign(&payload,1,base.binding));assert(prepare()==CDVBridgeGLES::FrameStatus::Ready);
- assert(r.GetHDR10OutputTarget(framebuffer,bits)&&bits==8&&r.ResolveHDR10(false));assert(r.Presented(true,r.m_submission));
+ assert(r.GetHDR10OutputTarget(framebuffer,bits)&&bits==8&&r.ResolveHDR10(false,false));assert(r.Presented(true,r.m_submission));
  const auto draws=directCalls;assert(prepare()==CDVBridgeGLES::FrameStatus::Ready&&directCalls==draws+1);
  r.Cancel();
  // Settings, seek and source successors invalidate an already resolved callback.
  for(unsigned changed=0;changed<3;changed++){
   ++base.binding.picture;assert(metadata.Assign(&payload,1,base.binding));
-  assert(prepare()==CDVBridgeGLES::FrameStatus::Ready&&r.ResolveHDR10(false));auto old=r.m_submission;
+  assert(prepare()==CDVBridgeGLES::FrameStatus::Ready&&r.ResolveHDR10(false,false));auto old=r.m_submission;
   if(changed==0)++prefs.revision;
   if(changed==1)++base.binding.revision;
   if(changed==2){++base.binding.stream;++base.binding.revision;++base.sourceInfo.informationGeneration;}
   assert(metadata.Assign(&payload,1,base.binding));
-  assert(prepare()==CDVBridgeGLES::FrameStatus::Ready&&r.ResolveHDR10(false));
+  assert(prepare()==CDVBridgeGLES::FrameStatus::Ready&&r.ResolveHDR10(false,false));
   auto publication=DVBRIDGE::StreamTelemetry::publications;
   assert(!r.Presented(true,old)&&DVBRIDGE::StreamTelemetry::publications==publication);
   assert(r.Presented(true,r.m_submission)&&r.m_committedBinding==base.binding);
  }
  auto publication=DVBRIDGE::StreamTelemetry::publications;prior=r.m_committedBinding;
  ++base.binding.picture;assert(metadata.Assign(&payload,1,base.binding));
- assert(prepare()==CDVBridgeGLES::FrameStatus::Ready&&r.ResolveHDR10(false));commitOK=false;
+ assert(prepare()==CDVBridgeGLES::FrameStatus::Ready&&r.ResolveHDR10(false,false));commitOK=false;
  assert(!r.Presented(true,r.m_submission)&&r.m_committedBinding==prior&&DVBRIDGE::StreamTelemetry::publications==publication);commitOK=true;
  ++base.binding.picture;assert(metadata.Assign(&payload,1,base.binding));
- assert(prepare()==CDVBridgeGLES::FrameStatus::Ready&&r.ResolveHDR10(false));
+ assert(prepare()==CDVBridgeGLES::FrameStatus::Ready&&r.ResolveHDR10(false,false));
  assert(!r.Presented(false,r.m_submission)&&r.m_committedBinding==prior&&DVBRIDGE::StreamTelemetry::publications==publication);
  auto beforeAssociation=directCalls;++base.binding.revision;
  assert(prepare()==CDVBridgeGLES::FrameStatus::Failed&&directCalls==beforeAssociation); // Stale bound metadata.
  assert(metadata.Assign(&payload,1,base.binding));
  // Raw HDR+ captures the actual importer mask/values, including source/settings epochs.
  base.sourceInfo={};base.sourceInfo.informationGeneration=10;metadata.Reset();++base.binding.picture;++prefs.revision;
- assert(prepare()==CDVBridgeGLES::FrameStatus::Ready&&r.ResolveHDR10(false));assert(r.Presented(true,r.m_submission));
+ assert(prepare()==CDVBridgeGLES::FrameStatus::Ready&&r.ResolveHDR10(false,false));assert(r.Presented(true,r.m_submission));
  assert(DVBRIDGE::StreamTelemetry::accepted.output.sdrHDRInputUsed==0);
  prior=r.m_committedBinding;const auto pubs=DVBRIDGE::StreamTelemetry::publications;
  ++base.binding.picture;drawOK=false;const auto stages=stagedCalls,resolves=resolveCalls,oldFences=fences,oldReleases=releaseCalls;
@@ -397,21 +414,21 @@ int main(){
  audit_cases();
  // A prepared picture owns its attempt; a new request must never inherit it.
  auto* studio=CServiceBroker::GetCaptureService();
- r.m_pendingIdentity={1,2,3};r.BeginStudioPeak();
+ r.m_pendingIdentity={1,2,3};r.BeginStudioPeak(0.0);
  assert(!studioPeak && !r.StudioPeakAttempt());
  auto first=studio->Request();
  assert(!r.StudioPeakAttempt()); // The already-prepared image did not sample this request.
  const auto resets=studioPeakResets;
- r.BeginStudioPeak();assert(studioPeak && dvbridge_identity_equal(&*studioPeak,&r.m_pendingIdentity));
+ r.BeginStudioPeak(0.0);assert(studioPeak && dvbridge_identity_equal(&*studioPeak,&r.m_pendingIdentity));
  assert(r.StudioPeakAttempt()==first && studioPeakResets==resets+1);
- r.BeginStudioPeak();assert(studioPeak && dvbridge_identity_equal(&*studioPeak,&r.m_pendingIdentity));
+ r.BeginStudioPeak(0.0);assert(studioPeak && dvbridge_identity_equal(&*studioPeak,&r.m_pendingIdentity));
  assert(r.StudioPeakAttempt()==first && studioPeakResets==resets+1 && !studioSourcePeak); // Same identity/request retry.
  ++r.m_pendingIdentity.revision;assert(!r.StudioPeakAttempt());
- r.BeginStudioPeak();assert(r.StudioPeakAttempt()==first && studioPeakResets==resets+1);
+ r.BeginStudioPeak(0.0);assert(r.StudioPeakAttempt()==first && studioPeakResets==resets+1);
  ++r.m_pendingIdentity.picture;assert(!r.StudioPeakAttempt());
- r.BeginStudioPeak(true);assert(r.StudioPeakAttempt()==first && studioSourcePeak); // Sample the source for this preparation.
+ r.BeginStudioPeak(0.0,true);assert(r.StudioPeakAttempt()==first && studioSourcePeak); // Sample the source for this preparation.
  auto second=studio->Request();assert(r.StudioPeakAttempt()==first && first!=second);
- r.BeginStudioPeak();assert(r.StudioPeakAttempt()==second && studioPeakResets==resets+2);
- studio->latched.reset();r.BeginStudioPeak();assert(!studioPeak && !r.StudioPeakAttempt());
+ r.BeginStudioPeak(0.0);assert(r.StudioPeakAttempt()==second && studioPeakResets==resets+2);
+ studio->latched.reset();r.BeginStudioPeak(0.0);assert(!studioPeak && !r.StudioPeakAttempt());
  std::cout<<"COMPLETE actual PrepareFrame/ResolveHDR10/Presented owners\n";
 }

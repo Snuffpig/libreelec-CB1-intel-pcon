@@ -16,8 +16,8 @@ PKG_LONGDESC="A free and open source cross-platform media player."
 PKG_BUILD_FLAGS="+speed"
 
 CB1_KODI_SOURCE_REPOSITORY="https://github.com/CroqueMr/xbmc"
-CB1_KODI_SOURCE_COMMIT="15a6f814d667a5d8a0bd60dc9d8dc4aaf3d14a86"
-CB1_KODI_SOURCE_SHA256="3474a8f2bf485c626658a080a91e5ebf15c92c3c40b5adf3dcfae6d2eaeddb94"
+CB1_KODI_SOURCE_COMMIT="1efdf90e7737794ec3716edfafd16e51de5230dd"
+CB1_KODI_SOURCE_SHA256="73c9b1f5ce7413f8eeb9e4fdc90380f6e5bee25391e0997561c0460d838c6003"
 
 if [ "${PROJECT}" = "Generic" ] && [ "${TARGET_ARCH}" = "x86_64" ] && [ "${DISPLAYSERVER}" = "no" ]; then
   # This fork already contains the package and Generic GBM patch series.
@@ -377,7 +377,7 @@ post_unpack() {
     # NUC11 PCON fork: Kodi fixes on top of the CB1 overlays.
     # Drop each kodi-99xx patch once CB1 carries its fix, either in
     # CB1_KODI_SOURCE_COMMIT or as a cb1-v2 overlay (see NUC11-PCON.md).
-    for overlay in kodi-9997-wire-output-telemetry-and-scantype.patch kodi-9994-fix-native-dv-kernel-mode-parity.patch kodi-9992-fix-ordinary-sdr-colorimetry-restore.patch; do
+    for overlay in kodi-9996-dvbridge-shader-include.patch kodi-9997-wire-output-telemetry-and-scantype.patch kodi-9998-gbm-display-latency.patch; do
       patch --batch --forward --fuzz=0 -p1 -d "${PKG_BUILD}" < "${PROJECT_DIR}/${PROJECT}/patches/kodi/${overlay}" ||
         die "NUC11 PCON Kodi patch failed: ${overlay}"
     done

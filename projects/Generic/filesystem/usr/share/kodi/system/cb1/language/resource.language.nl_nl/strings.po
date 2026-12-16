@@ -248,8 +248,8 @@ msgid "Playback mode"
 msgstr "Afspeelmodus"
 
 msgctxt "#40864"
-msgid "Disable TV dynamic tone mapping"
-msgstr "Dynamische tonemapping van tv uitschakelen"
+msgid "Turn off TV tone mapping"
+msgstr "Schakel tonemapping op de tv uit"
 
 msgctxt "#40865"
 msgid "HDR10 default playback"
@@ -808,8 +808,8 @@ msgid "SDR output gamut"
 msgstr "SDR-uitvoergamut"
 
 msgctxt "#41271"
-msgid "Choose the colour gamut for SDR video playback. Auto preserves supported native SDR and uses BT.709 for SDR conversion."
-msgstr "Kies het gamut voor SDR-videoweergave. Auto behoudt ondersteunde native SDR en gebruikt BT.709 voor SDR-conversie."
+msgid "Choose the colour gamut for SDR output. Auto follows the source gamut, including during conversion to SDR. If BT.2020 is unavailable, the output uses BT.709."
+msgstr "Auto volgt het kleurbereik van de bron, ook bij conversie naar SDR. Als BT.2020 niet beschikbaar is, wordt BT.709 gebruikt."
 
 msgctxt "#41272"
 msgid "BT.709"
@@ -1818,3 +1818,31 @@ msgstr "Op masteringpiek"
 msgctxt "#42734"
 msgid "Use fixed profile"
 msgstr "Vast profiel gebruiken"
+
+msgctxt "#43844"
+msgid "Circuit defaults"
+msgstr "Standaardinstellingen van het circuit"
+
+msgctxt "#43875"
+msgid "Profile"
+msgstr "Profiel"
+
+msgctxt "#43876"
+msgid "GPU load"
+msgstr "GPU-belasting"
+
+msgctxt "#43852"
+msgid "Video output formats"
+msgstr "Video-uitvoerformaten"
+
+msgctxt "#43857"
+msgid "Dolby Vision Master Reference format"
+msgstr "Dolby Vision Master Reference-indeling"
+
+msgctxt "#43900"
+msgid "Kodi menu output"
+msgstr "Uitvoer van Kodi-menu’s"
+
+msgctxt "#43921"
+msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
+msgstr "Dolby Vision LLDV 4:2:2 12-bits (experimenteel)"

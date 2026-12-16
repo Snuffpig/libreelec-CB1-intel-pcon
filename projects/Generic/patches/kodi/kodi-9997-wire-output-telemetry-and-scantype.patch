@@ -134,7 +134,7 @@
 --- a/xbmc/windowing/gbm/WinSystemGbm.h	2026-12-09 21:18:52.282814429 +0000
 +++ b/xbmc/windowing/gbm/WinSystemGbm.h	2026-12-09 21:18:52.283638577 +0000
 @@ -93,6 +93,8 @@
-   bool SupportsDVOutputMode(bool requireCurrentMode = true) const;
+   bool SupportsKernelNativeDVMode(bool requireCurrentMode = true) const;
    bool RefreshDisplayInfoForVideo();
  #endif
 +  std::optional<WireOutputTelemetry> GetWireOutputTelemetry() const override;

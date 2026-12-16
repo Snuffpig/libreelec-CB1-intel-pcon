@@ -20,7 +20,7 @@ class SourcePreferencesTests(unittest.TestCase):
         self.assertEqual([x.text for x in plain.findall('constraints/options/option')], ['1','2','0','4','9'])
         self.assertEqual([x.text for x in plus.findall('constraints/options/option')], ['3','5','0','4','10'])
         self.assertEqual({x.text: x.get('label') for x in sdr.findall('constraints/options/option')},
-                         {'0': '42656', '2': '40867', '6': '42602', '7': '42629', '8': '43845'})
+                         {'0': '42656', '2': '40867', '7': '42629', '8': '43845'})
         self.assertEqual(plain.findtext('default'), '0')
         self.assertEqual(plus.findtext('default'), '0')
 
@@ -56,6 +56,7 @@ class SourcePreferencesTests(unittest.TestCase):
 #define HAVE_DVBRIDGE
 #define CB1_HAS_HDR10_AI
 #include "cores/VideoPlayer/CB1LegacyCircuits.h"
+#include "utils/SDROutputGamut.h"
 #include "dvbridge_policy.h"
 #include "cb1_cmv40.h"
 #include "cores/VideoPlayer/DVDCodecs/Video/DVPlaybackInfo.h"
@@ -82,7 +83,8 @@ struct OutputSelection {OutputRoute route{};dvbridge_policy policy{};OutputReaso
 PLAYER_LED_SELECTOR
 OutputSelection SelectSDRExpansionOutput(const OutputPreferences& preferences,const OutputCapabilities& caps) EXPANSION
 OutputSelection SelectOutput(const OutputPreferences& preferences,const OutputCapabilities& caps) SELECTOR
-struct StreamTelemetry {struct Snapshot {struct {OutputCapabilities capabilities;} transaction;};
+struct StreamTelemetry {struct Snapshot {struct {OutputCapabilities capabilities;} transaction;
+ uint64_t informationGeneration; unsigned profile; bool el;};
  static inline Snapshot current; static Snapshot Read(){return current;}};
 }
 enum class StreamHdrType {HDR_TYPE_HDR10,HDR_TYPE_HDR10PLUS,HDR_TYPE_DOLBYVISION,HDR_TYPE_NONE,HDR_TYPE_HLG};
@@ -97,7 +99,7 @@ bool choose(StreamHdrType type,int selected,bool settingsMenu=false){
  assert(selected>=0 && selected<count);(void)source;
  const auto& choice=choices[selected];
  [[maybe_unused]] int failureLabel=42627; [[maybe_unused]] bool cancelled=false;
- constexpr uint64_t generation=1;
+ constexpr uint64_t generation=1, playbackSerial=7;
  using CB1::ToneCurves::CurveCircuit;
  const std::optional<CurveCircuit> circuit;
  const struct { uint64_t GetVideoProcessingGeneration()const{return 1;} } cache;
@@ -110,15 +112,72 @@ bool choose(StreamHdrType type,int selected,bool settingsMenu=false){
 }
 int main(){
  using namespace DVBRIDGE;
+ {
+  using namespace CB1::ToneCurves;
+  activeOutputSelectors=OutputSelectors{};
+  const auto choices=PlaybackChoices(CurveSource::Dv, true);
+  const auto master=choices.front();
+  assert(master.circuit==CurveCircuit::DvToDvMaster);
+  auto& stream=StreamTelemetry::current;
+  const auto switchFromDefault=[&](uint64_t generation, unsigned profile, bool el, unsigned test=0) {
+   activeOutputSelectors->output=OutputMode::Disabled;
+   stream.informationGeneration=generation;
+   stream.profile=profile;
+   stream.el=el;
+   bool reprime=false;
+   assert(ApplyLivePlaybackChoice(StreamHdrType::HDR_TYPE_DOLBYVISION,1,7,master,master.circuit,
+                                  master.output,false,{},{},{},reprime));
+   const auto revision=FrameOutputSettings().revision;
+   assert(reprime==(generation==1 && profile==7 && el));
+   assert(DVEnhancementReprimeRevision(1)==(reprime ? revision : 0));
+   assert(!DVEnhancementReprimeRevision(2));
+   assert(!RefuseDVEnhancementReprime(2));
+   if (reprime) {
+    assert(!choose(StreamHdrType::HDR_TYPE_DOLBYVISION,1));
+    assert(DVEnhancementReprimeRevision(1)==revision);
+   }
+   const auto now=std::chrono::steady_clock::now();
+   if (!reprime) {
+    assert(!ClaimDVEnhancementSeek(7,1,true,now));
+    assert(FinishCurveSwitch(2,revision,false));
+   } else if (test==1) assert(!ClaimDVEnhancementSeek(8,1,true,now)); // next movie
+   else if (test==2) assert(!ClaimDVEnhancementSeek(7,1,false,now)); // menu or no seek
+   else if (test==3) assert(!ClaimDVEnhancementSeek(7,3,true,now)); // superseded seek
+   else {
+    assert(ClaimDVEnhancementSeek(7,1,true,now)==revision);
+    assert(!ClaimDVEnhancementSeek(7,1,true,now)); // no repeated seek while waiting for flush
+    assert(!ClaimDVEnhancementSeek(7,2,true,now)); // awaiting renderer receipt
+    if (test==4) assert(!ClaimDVEnhancementSeek(7,2,true,now+std::chrono::seconds(9)));
+    else assert(RefuseDVEnhancementReprime(1));
+   }
+   assert(FrameOutputSettings().output==OutputMode::Disabled);
+   assert(!DVEnhancementReprimeRevision(1));
+  };
+  for(unsigned test=0;test<=4;++test) switchFromDefault(1,7,true,test);
+  switchFromDefault(1,7,false);
+  switchFromDefault(1,8,true);
+  switchFromDefault(2,7,true);
+  activeOutputSelectors.reset();
+ }
+
  stored->ints["dvbridge.legacycircuits"]=1;
+ stored->ints["dvbridge.sdrsource"]=6;
  stored->ints["dvbridge.hdr10source"]=1;
  stored->ints["dvbridge.hdr10plussource"]=3;
  stored->ints["dvbridge.outputmode"]=1;
  stored->ints["dvbridge.hdr10method"]=1;
  stored->ints["dvbridge.tvgamut"]=2;
  stored->ints["dvbridge.expertgamut"]=2;
+ assert(ResolveFixedTonePeak(1000,4000).nits==4000);
+ assert(ResolveFixedTonePeak(1000,4000).source==FixedTonePeak::Source::Mastering);
+ assert(ResolveFixedTonePeak(1600,0).nits==1600);
+ assert(ResolveFixedTonePeak(0,0).nits==10000);
+ assert(ResolveFixedTonePeak(20000,4000).nits==4000);
+ assert(ResolveFixedTonePeak(0,0).source==FixedTonePeak::Source::Fallback);
+ assert(ResolveFixedTonePeak(0,0.5).source==FixedTonePeak::Source::Fallback);
  auto initial=FrameOutputSettings();
  assert(initial.hdr10Source==HDR10SourceMode::ReferenceDV);
+ assert(initial.sdrSource==SDRSourceMode::Native);
  assert(initial.hdr10PlusSource==HDR10SourceMode::HDR10PlusDV);
  for(int i=0;i<10;++i){
   auto plus=FrameOutputSettings(true),plain=FrameOutputSettings();
@@ -214,6 +273,9 @@ int main(){
  activeOutputSelectors.reset();
  auto sdrDefault=FrameOutputSettings();
  assert(sdrDefault.sdrSource==SDRSourceMode::Native);
+ stored->ints["dvbridge.sdrsource"]=6;
+ assert(ReadDefaultOutputSelectors().sdrSource==SDRSourceMode::Native);
+ stored->ints["dvbridge.sdrsource"]=0;
  OutputCapabilities sdrCaps;
  sdrCaps.sourceKnown=sdrCaps.isSDR=sdrCaps.processingKnown=sdrCaps.nativeDV=sdrCaps.hdr10=true;
  sdrCaps.sdrExpansion={ModeAdmission{true,OutputReason::None},ModeAdmission{true,OutputReason::None}};
@@ -235,10 +297,8 @@ int main(){
 
  assert(SelectOutput(sdrDefault,sdrCaps).route==OutputRoute::Vanilla);
  auto custom=sdrDefault;
- for(auto mode:{SDRSourceMode::CurveSDR,SDRSourceMode::CurveHDR10}) {
-  custom.sdrSource=mode;
-  assert(SelectSDRExpansionOutput(custom,sdrCaps).reason==OutputReason::NoGPUProcessing);
- }
+ custom.sdrSource=SDRSourceMode::CurveHDR10;
+ assert(SelectSDRExpansionOutput(custom,sdrCaps).reason==OutputReason::NoGPUProcessing);
  activeOutputSelectors=ReadDefaultOutputSelectors();
  const auto sdrSlot=static_cast<size_t>(CB1::ToneCurves::CurveCircuit::SdrDefault);
  assert(NativeSDRFramePreferences(sdrSlot)->revision==sdrDefault.revision);
@@ -269,13 +329,16 @@ int main(){
  assert(EffectiveProcessingValue(2.0f,1.0f)==2.0f);
  activeOutputSelectors->curveChoices={};
  StreamTelemetry::current.transaction.capabilities=sdrCaps;
- assert(choose(StreamHdrType::HDR_TYPE_NONE,3));
+ assert(choose(StreamHdrType::HDR_TYPE_NONE,2));
  auto hdr=FrameOutputSettings();
  assert(hdr.sdrSource==SDRSourceMode::CurveHDR10 && stored->ints["dvbridge.sdrsource"]==0);
  assert(CB1::ToneCurves::SelectCurveRoute(int(hdr.sdrSource),false,false,true,true,true).output==
         CB1::ToneCurves::Output::HDR10);
  assert(!CB1::ToneCurves::ConfirmCurveHDR10(8,true));
  assert(CB1::ToneCurves::ConfirmCurveHDR10(10,true));
+ assert(CB1::ToneCurves::ConfirmCurveHDR10(8,true,true));
+ assert(!CB1::ToneCurves::ConfirmCurveHDR10(8,false,true));
+ assert(!CB1::ToneCurves::ConfirmCurveHDR10(6,true,true));
  assert(choose(StreamHdrType::HDR_TYPE_NONE,1));
  auto dvExpanded=FrameOutputSettings();
  assert(dvExpanded.sdrSource==SDRSourceMode::DolbyVision);
@@ -290,6 +353,32 @@ int main(){
  assert(SelectOutput(dvExpanded,sdrCaps).route==OutputRoute::Vanilla);
  activeOutputSelectors.reset();
  assert(FrameOutputSettings().sdrSource==SDRSourceMode::Native);
+ SelectOutputSettings();
+ const auto token=fixedTonePeakToken.load();
+ assert(token);
+ for (int i=0;i<32;++i) CaptureFixedTonePeak(token,0,0);
+ assert(FrameOutputSettings().fixedTonePeak.nits==10000);
+ CaptureFixedTonePeak(token,1200,0);
+ assert(FrameOutputSettings().fixedTonePeak.nits==1200);
+ const auto previousSelectors=*activeOutputSelectors;
+ for (int i=0;i<32;++i) CaptureFixedTonePeak(token,1500,0);
+ assert(FrameOutputSettings().fixedTonePeak.nits==1200);
+ CaptureFixedTonePeak(token,1200,4000);
+ assert(FrameOutputSettings().fixedTonePeak.nits==4000);
+ activeOutputSelectors=previousSelectors;
+ assert(FrameOutputSettings().fixedTonePeak.nits==4000);
+ CaptureFixedTonePeak(token,600,1600);
+ assert(FrameOutputSettings().fixedTonePeak.nits==4000);
+ SelectOutputSettings(true,true,{},{},{},{},true);
+ CaptureFixedTonePeak(token,600,1600);
+ assert(FrameOutputSettings().fixedTonePeak.nits==4000);
+ SelectOutputSettings();
+ const auto nextToken=fixedTonePeakToken.load();
+ assert(nextToken && nextToken!=token);
+ CaptureFixedTonePeak(token,0,4000);
+ assert(FrameOutputSettings().fixedTonePeak.nits==10000);
+ CaptureFixedTonePeak(nextToken,0,2000);
+ assert(FrameOutputSettings().fixedTonePeak.nits==2000);
 }
 '''.replace('HEADER', header).replace('PLAYER_LED_SELECTOR',player_led_selector()).replace('EXPANSION',body((TREE/'xbmc/cores/VideoPlayer/DVDCodecs/Video/DVOutputSelection.h').read_text(), 'inline OutputSelection SelectSDRExpansionOutput(')).replace('SELECTOR', selector).replace('CHOICES', choices).replace('SOURCE_FOR',definitions).replace('LIVE_CHOICE_FUNCTIONS',shared).replace('SELECTION',selection).replace('WRITES', writes).replace('SDR_MENU', body((TREE/'xbmc/settings/SettingConditions.cpp').read_text(), 'if (sdrSource)\n    {'))
         root_repo = Path(__file__).resolve().parents[2]

@@ -16,10 +16,10 @@ class StableVideoSettings(unittest.TestCase):
     def test_playback_controls_and_sdr_dependencies(self):
         group = self.playback.find("group[@id='1']")
         ids = [setting.get("id") for setting in group.findall("setting")]
-        self.assertEqual(ids[:13], [f"dvbridge.{name}" for name in
-                         ("outputtransport", "playback", "masteroutput", "lldvformat", "hdr10source", "hdr10plussource",
+        self.assertEqual(ids[:16], [f"dvbridge.{name}" for name in
+                         ("playbackoutputformats", "outputtransport", "playback", "masteroutput", "lldvformat", "hdr10source", "hdr10plussource",
                           "hlgsource", "sdrsource", "curvehdrpeak", "hybridsource", "legacycircuits",
-                          "sdrpreset", "sdrgamut")])
+                          "sdrpreset", "sdrhdmiformat", "sdrhdmidepth", "sdrgamut")])
         profiles = self.profiles.find("group[@id='1']")
         self.assertEqual([setting.get("id") for setting in profiles.findall("setting")], [f"dvbridge.{name}" for name in
                          ("processingtweaks", "circuitprofiles", "studio", "studiourl", "studiopassword")])
@@ -32,15 +32,18 @@ class StableVideoSettings(unittest.TestCase):
                              {("dvbridge.outputmode", "6"), ("dvbridge.sdrsource", "6"), ("dvbridge.hdr10source", "4"),
                               ("dvbridge.hdr10plussource", "4"), ("dvbridge.hlgsource", "2")})
 
-    def test_master_reference_output_is_expert_and_defaults_to_ycbcr(self):
+    def test_master_reference_output_is_stored_and_defaults_to_ycbcr(self):
         master = self.playback.find(".//setting[@id='dvbridge.masteroutput']")
         self.assertEqual(master.findtext("level"), "3")
         default = master.findtext("default")
         option = master.find("constraints/options/option[@label='40918']")
         self.assertEqual(default, option.text)
-        visible, = master.findall("dependencies/dependency[@type='visible']")
-        self.assertEqual(visible.get("setting"), "dvbridge.outputmode")
-        self.assertEqual(visible.text, "4")
+        self.assertEqual(master.findtext("visible"), "false")
+        menu = (TREE / "xbmc/dialogs/DVPlaybackModes.cpp").read_text()
+        self.assertIn('{"output-formats","dvbridge.masteroutput","live"}', menu)
+        policy = (TREE / "xbmc/cores/VideoPlayer/DVDCodecs/Video/DVOutputSettings.h").read_text()
+        self.assertIn('next.masterIPT = settings->GetInt("dvbridge.masteroutput")==1;', policy)
+        self.assertIn("result.mode = DVBRIDGE_MODE_MASTER_REFERENCE; result.master_ipt = masterIPT;", policy)
 
     def test_tv_peak_visibility_excludes_cm4_auto2(self):
         visible = self.playback.find(".//setting[@id='dvbridge.tvpeak']/dependencies/dependency[@type='visible']")
@@ -90,7 +93,12 @@ class StableVideoSettings(unittest.TestCase):
         self.assertEqual(native.find(".//include/param[@name='id'][@value='9']").get("value"), "9")
         side = native.find("control[@id='9001']")
         status = side.find("control[@type='textbox']")
-        self.assertEqual(status.findtext("label"), "$INFO[Window.Property(CB1.LldvStatus)]")
+        self.assertEqual(status.findtext("label"), "$VAR[CB1SelectSidebarNote]")
+        note = skin.find("variable[@name='CB1SelectSidebarNote']")
+        self.assertEqual(note.findtext("value[last()]"), "$INFO[Window.Property(CB1.LldvStatus)]")
+        self.assertIsNone(note.find("value[last()]").get("condition"))
+        self.assertIn('dialog->SetProperty("CB1.OutputFormatHelp", help)', source)
+        self.assertIn('dialog->SetProperty("CB1.OutputFormatHelp", CVariant{})', source)
         self.assertGreater(int(status.get("id", "0")), 0)
         controls = list(side)
         cancel = next(control for control in controls if control.find("param[@name='id'][@value='7']") is not None)
