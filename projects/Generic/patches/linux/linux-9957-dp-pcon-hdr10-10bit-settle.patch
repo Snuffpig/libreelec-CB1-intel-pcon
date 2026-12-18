@@ -1,0 +1,305 @@
+Subject: [PATCH] drm/i915/dp: wait for PS185 PCON 10-bit settle before HDR10 modeset
+
+On Intel CM11EBV58W (Tiger Lake) boards with onboard Parade PS185
+DP-to-HDMI protocol converters, transitioning from 8-bit SDR into 10-bit
+and enabling HDR10 (HDMI_PACKET_TYPE_GAMUT_METADATA) within ~1.5s causes
+the converter to drop the DRM InfoFrame so the sink displays SDR.
+
+Track when the PS185 converter enters 10-bit mode (pipe_bpp >= 30) and:
+1. If a follow-up modeset transitions 10-bit SDR -> 10-bit HDR10 within the
+   2000ms settle window, wait for the remaining settle time before disabling
+   the pipe so only a single settled HDR10 modeset occurs.
+2. If a single commit enters 10-bit HDR10 directly from <30 bpp or inactive,
+   schedule a post-settle link retrain after 2050ms so PS185 latches HDR10.
+
+i915.pcon_hdr_latch=0 disables the retrain (default 1). Re-sending the DRM
+InfoFrame without a modeset was tested and does not make the PS185 latch
+HDR10. With i915.pcon_sdr_420 (default on, linux-9958) 4K50/60 SDR already
+runs at 10 bpc, so direct 8 -> 10-bit HDR10 entries, and this retrain, are
+rare in normal use.
+
+Both hooks return immediately on boards without a PCON
+(intel_display_pcon_board()).
+
+diff --git a/drivers/gpu/drm/i915/display/intel_display.c b/drivers/gpu/drm/i915/display/intel_display.c
+index cdedaa9ca..fbf784abb 100644
+--- a/drivers/gpu/drm/i915/display/intel_display.c
++++ b/drivers/gpu/drm/i915/display/intel_display.c
+@@ -7733,6 +7733,8 @@ static void intel_atomic_commit_tail(struct intel_atomic_state *state)
+ 	drm_dp_mst_atomic_wait_for_dependencies(&state->base);
+ 	intel_atomic_global_state_wait_for_dependencies(state);
+ 
++	intel_dp_pcon_hdr_pre_modeset(state);
++
+ 	/*
+ 	 * During full modesets we write a lot of registers, wait
+ 	 * for PLLs, etc. Doing that while DC states are enabled
+@@ -7920,6 +7922,7 @@ static void intel_atomic_commit_tail(struct intel_atomic_state *state)
+ 		drm_atomic_helper_commit_hw_done(&state->base);
+ 		intel_hpd_hdmi_commit_done(display, hpd_pipes);
+ 	}
++	intel_dp_pcon_hdr_post_modeset(state);
+ 	intel_atomic_global_state_commit_done(state);
+ 
+ 	if (state->modeset) {
+diff --git a/drivers/gpu/drm/i915/display/intel_display_params.c b/drivers/gpu/drm/i915/display/intel_display_params.c
+index a8361331f..442697724 100644
+--- a/drivers/gpu/drm/i915/display/intel_display_params.c
++++ b/drivers/gpu/drm/i915/display/intel_display_params.c
+@@ -59,6 +59,12 @@ intel_display_param_named(pcon_audio_recovery, int, 0400,
+ 	"audio backend fault: 0=only log it, 1=power-cycle the display "
+ 	"[default]; only a display power-cycle clears the fault.");
+ 
++intel_display_param_named(pcon_hdr_latch, int, 0400,
++	"On onboard DP-to-HDMI PCON boards, how to make the converter latch HDR10 "
++	"after entering 10-bit directly: 0=nothing, 1=link retrain after the "
++	"2 s settle window (full modeset) [default]. Rarely needed with "
++	"i915.pcon_sdr_420=1, which keeps 4K50/60 SDR at 10 bpc.");
++
+ intel_display_param_named_unsafe(panel_use_ssc, int, 0400,
+ 	"Use Spread Spectrum Clock with panels [LVDS/eDP] "
+ 	"(default: auto from VBT)");
+diff --git a/drivers/gpu/drm/i915/display/intel_display_params.h b/drivers/gpu/drm/i915/display/intel_display_params.h
+index d27a8f8c2..584f94da5 100644
+--- a/drivers/gpu/drm/i915/display/intel_display_params.h
++++ b/drivers/gpu/drm/i915/display/intel_display_params.h
+@@ -30,6 +30,7 @@ struct drm_printer;
+ 	param(int, lvds_channel_mode, 0, 0400) \
+ 	param(int, dv_pcon, -1, 0400) \
+ 	param(int, pcon_audio_recovery, 1, 0400) \
++	param(int, pcon_hdr_latch, 1, 0400) \
+ 	param(int, panel_use_ssc, -1, 0600) \
+ 	param(int, vbt_sdvo_panel_type, -1, 0400) \
+ 	param(int, enable_dc, -1, 0400) \
+diff --git a/drivers/gpu/drm/i915/display/intel_display_types.h b/drivers/gpu/drm/i915/display/intel_display_types.h
+index 564b041ed..d71b61d39 100644
+--- a/drivers/gpu/drm/i915/display/intel_display_types.h
++++ b/drivers/gpu/drm/i915/display/intel_display_types.h
+@@ -2003,6 +2003,10 @@ struct intel_dp {
+ 	struct {
+ 		unsigned long mask;
+ 	} quirks;
++
++	/* Onboard PS185 DP-to-HDMI PCON 10-bit settle tracking */
++	unsigned long pcon_10bit_settle_until;
++	bool pcon_hdr_retrain;
+ };
+ 
+ enum lspcon_vendor {
+diff --git a/drivers/gpu/drm/i915/display/intel_dp.c b/drivers/gpu/drm/i915/display/intel_dp.c
+index 3aa89a159..c571ae871 100644
+--- a/drivers/gpu/drm/i915/display/intel_dp.c
++++ b/drivers/gpu/drm/i915/display/intel_dp.c
+@@ -3621,6 +3621,175 @@ static bool intel_dp_pcon_dv_route(struct intel_dp *intel_dp)
+ 		intel_dp_has_hdmi_sink(intel_dp);
+ }
+ 
++/* An SST DP port of a PCON board with an HDMI sink behind its converter. */
++static bool intel_dp_is_pcon(struct intel_dp *intel_dp)
++{
++	return !intel_dp->is_mst &&
++		!intel_dp_is_edp(intel_dp) &&
++		intel_dp_pcon_port(dp_to_dig_port(intel_dp)) &&
++		intel_dp_pcon_dv_route(intel_dp);
++}
++
++static void intel_dp_pcon_hdr_state(const struct intel_crtc_state *crtc_state,
++				    bool *is_10bit, bool *is_hdr10)
++{
++	*is_10bit = crtc_state && crtc_state->hw.active &&
++		intel_crtc_has_type(crtc_state, INTEL_OUTPUT_DP) &&
++		!intel_crtc_has_type(crtc_state, INTEL_OUTPUT_DP_MST) &&
++		!intel_crtc_has_type(crtc_state, INTEL_OUTPUT_EDP) &&
++		crtc_state->pipe_bpp >= 30;
++	*is_hdr10 = *is_10bit &&
++		(crtc_state->infoframes.enable &
++		 intel_hdmi_infoframe_enable(HDMI_PACKET_TYPE_GAMUT_METADATA));
++}
++
++void intel_dp_pcon_hdr_pre_modeset(struct intel_atomic_state *state)
++{
++	struct intel_display *display = to_intel_display(state);
++	struct drm_connector *conn;
++	struct drm_connector_state *old_conn_state, *new_conn_state;
++	int i;
++
++	if (!state->modeset || !intel_display_pcon_board(display))
++		return;
++
++	for_each_oldnew_connector_in_state(&state->base, conn,
++					   old_conn_state, new_conn_state, i) {
++		struct intel_connector *intel_conn;
++		struct intel_dp *intel_dp;
++		const struct intel_crtc_state *old_crtc_state;
++		const struct intel_crtc_state *new_crtc_state;
++		bool old_10bit, old_hdr10, new_10bit, new_hdr10;
++		unsigned long now, until;
++
++		if (conn->connector_type != DRM_MODE_CONNECTOR_DisplayPort ||
++		    !new_conn_state->crtc || !old_conn_state->crtc ||
++		    new_conn_state->crtc != old_conn_state->crtc)
++			continue;
++
++		intel_conn = to_intel_connector(conn);
++		intel_dp = intel_attached_dp(intel_conn);
++		if (!intel_dp_is_pcon(intel_dp))
++			continue;
++
++		old_crtc_state = intel_atomic_get_old_crtc_state(state,
++			to_intel_crtc(old_conn_state->crtc));
++		new_crtc_state = intel_atomic_get_new_crtc_state(state,
++			to_intel_crtc(new_conn_state->crtc));
++		if (!new_crtc_state || !intel_crtc_needs_modeset(new_crtc_state))
++			continue;
++
++		intel_dp_pcon_hdr_state(old_crtc_state, &old_10bit, &old_hdr10);
++		intel_dp_pcon_hdr_state(new_crtc_state, &new_10bit, &new_hdr10);
++
++		now = jiffies;
++		until = READ_ONCE(intel_dp->pcon_10bit_settle_until);
++		if (old_10bit && !old_hdr10 && new_hdr10 &&
++		    until && time_before(now, until)) {
++			unsigned int wait_ms = min_t(unsigned int,
++				jiffies_to_msecs(until - now) + 50, 2100);
++
++			/*
++			 * Deliberate: this blocks the commit tail (and, for a
++			 * blocking commit, the caller) for up to ~2.1 s. The
++			 * alternative, modesetting into HDR10 now, makes the
++			 * converter drop the DRM InfoFrame and costs another
++			 * TV resync to recover.
++			 */
++			drm_info(display->drm,
++				 "[CONNECTOR:%d:%s] PS185 PCON: waiting %u ms for 10-bit settle before HDR10 modeset\n",
++				 conn->base.id, conn->name, wait_ms);
++			msleep(wait_ms);
++		}
++	}
++}
++
++void intel_dp_pcon_hdr_post_modeset(struct intel_atomic_state *state)
++{
++	struct intel_display *display = to_intel_display(state);
++	struct drm_connector *conn;
++	struct drm_connector_state *old_conn_state, *new_conn_state;
++	int i;
++
++	if (!state->modeset || !intel_display_pcon_board(display))
++		return;
++
++	for_each_oldnew_connector_in_state(&state->base, conn,
++					   old_conn_state, new_conn_state, i) {
++		struct intel_connector *intel_conn;
++		struct intel_dp *intel_dp;
++		struct intel_encoder *encoder;
++		const struct intel_crtc_state *old_crtc_state = NULL;
++		const struct intel_crtc_state *new_crtc_state = NULL;
++		bool old_10bit = false, old_hdr10 = false;
++		bool new_10bit = false, new_hdr10 = false;
++
++		if (conn->connector_type != DRM_MODE_CONNECTOR_DisplayPort)
++			continue;
++
++		intel_conn = to_intel_connector(conn);
++		intel_dp = intel_attached_dp(intel_conn);
++		encoder = &dp_to_dig_port(intel_dp)->base;
++
++		if (old_conn_state->crtc)
++			old_crtc_state = intel_atomic_get_old_crtc_state(state,
++				to_intel_crtc(old_conn_state->crtc));
++		if (new_conn_state->crtc)
++			new_crtc_state = intel_atomic_get_new_crtc_state(state,
++				to_intel_crtc(new_conn_state->crtc));
++
++		intel_dp_pcon_hdr_state(old_crtc_state, &old_10bit, &old_hdr10);
++		intel_dp_pcon_hdr_state(new_crtc_state, &new_10bit, &new_hdr10);
++
++		/* Both fields are also read by the link-check work. */
++		if (!new_10bit || !intel_dp_is_pcon(intel_dp)) {
++			WRITE_ONCE(intel_dp->pcon_10bit_settle_until, 0);
++			WRITE_ONCE(intel_dp->pcon_hdr_retrain, false);
++			continue;
++		}
++
++		if (!intel_crtc_needs_modeset(new_crtc_state))
++			continue;
++
++		if (!old_10bit) {
++			WRITE_ONCE(intel_dp->pcon_10bit_settle_until,
++				   jiffies + msecs_to_jiffies(2000));
++			/*
++			 * This includes the restore after an audio fault
++			 * recovery (full display off/on): the converter drops
++			 * HDR10 on that cold entry too, so it needs the retrain.
++			 * Re-sending the DRM InfoFrame alone (no modeset) was
++			 * tried and does not make the PS185 latch HDR10.
++			 */
++			if (new_hdr10 && !state->internal &&
++			    display->params.pcon_hdr_latch) {
++				drm_info(display->drm,
++					 "[CONNECTOR:%d:%s] PS185 PCON: entered 10-bit HDR10 directly, scheduling 2050 ms retrain\n",
++					 conn->base.id, conn->name);
++				WRITE_ONCE(intel_dp->pcon_hdr_retrain, true);
++				intel_encoder_link_check_queue_work(encoder, 2050);
++			} else if (new_hdr10 && !state->internal) {
++				drm_info(display->drm,
++					 "[CONNECTOR:%d:%s] PS185 PCON: entered 10-bit HDR10 directly, no re-latch (i915.pcon_hdr_latch=0)\n",
++					 conn->base.id, conn->name);
++				WRITE_ONCE(intel_dp->pcon_hdr_retrain, false);
++			} else {
++				drm_info(display->drm,
++					 "[CONNECTOR:%d:%s] PS185 PCON: entered 10-bit SDR, settle window 2000 ms started\n",
++					 conn->base.id, conn->name);
++				WRITE_ONCE(intel_dp->pcon_hdr_retrain, false);
++			}
++		} else if (!new_hdr10) {
++			WRITE_ONCE(intel_dp->pcon_hdr_retrain, false);
++		} else if (state->internal && READ_ONCE(intel_dp->pcon_hdr_retrain)) {
++			drm_info(display->drm,
++				 "[CONNECTOR:%d:%s] PS185 PCON: post-settle HDR10 retrain complete\n",
++				 conn->base.id, conn->name);
++			WRITE_ONCE(intel_dp->pcon_hdr_retrain, false);
++		}
++	}
++}
++
+ static int intel_dp_pcon_dv_compute_config(struct intel_dp *intel_dp,
+ 					   struct intel_crtc_state *crtc_state,
+ 					   const struct drm_connector_state *conn_state)
+diff --git a/drivers/gpu/drm/i915/display/intel_dp.h b/drivers/gpu/drm/i915/display/intel_dp.h
+index 0f143642c..adbf9265f 100644
+--- a/drivers/gpu/drm/i915/display/intel_dp.h
++++ b/drivers/gpu/drm/i915/display/intel_dp.h
+@@ -240,6 +240,8 @@ bool intel_dp_joiner_candidate_valid(struct intel_connector *connector,
+ 		for_each_if(intel_dp_joiner_candidate_valid(__connector, (__mode)->hdisplay, __num_joined_pipes))
+ 
+ u8 intel_dp_as_sdp_transmission_time(void);
++void intel_dp_pcon_hdr_pre_modeset(struct intel_atomic_state *state);
++void intel_dp_pcon_hdr_post_modeset(struct intel_atomic_state *state);
+ 
+ int intel_dp_link_init(struct intel_dp *intel_dp);
+ void intel_dp_link_cleanup(struct intel_dp *intel_dp);
+diff --git a/drivers/gpu/drm/i915/display/intel_dp_link_training.c b/drivers/gpu/drm/i915/display/intel_dp_link_training.c
+index ac1aff6ed..9ada8c4fc 100644
+--- a/drivers/gpu/drm/i915/display/intel_dp_link_training.c
++++ b/drivers/gpu/drm/i915/display/intel_dp_link_training.c
+@@ -2500,6 +2500,11 @@ intel_dp_needs_link_retrain(struct intel_dp *intel_dp)
+ 	if (intel_dp_link_training_get_force_retrain(link_training))
+ 		return true;
+ 
++	/* Set by intel_dp_pcon_hdr_post_modeset() from the commit tail. */
++	if (READ_ONCE(intel_dp->pcon_hdr_retrain) &&
++	    time_after_eq(jiffies, READ_ONCE(intel_dp->pcon_10bit_settle_until)))
++		return true;
++
+ 	if (intel_dp_read_link_status(intel_dp, link_status) < 0)
+ 		return false;
+ 
+@@ -2598,6 +2603,7 @@ static int intel_dp_retrain_link(struct intel_encoder *encoder,
+ 		goto out;
+ 
+ 	intel_dp_link_training_set_force_retrain(link_training, false);
++	WRITE_ONCE(intel_dp->pcon_hdr_retrain, false);
+ 
+ 	if (ret) {
+ 		drm_dbg_kms(display->drm,

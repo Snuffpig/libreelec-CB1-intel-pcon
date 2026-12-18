@@ -367,6 +367,19 @@ makeinstall_host() {
       -i ${SYSROOT_PREFIX}/usr/lib/kodi/cmake/KodiConfig.cmake
 }
 
+post_unpack() {
+  if [ "${PKG_SKIP_PATCHES}" = "yes" ]; then
+    # NUC11 PCON fork: Kodi fixes on top of the pinned CB1 source.
+    # Drop each kodi-99xx patch once CB1_KODI_SOURCE_COMMIT carries its fix
+    # (see NUC11-PCON.md).
+    local LC_ALL=C overlay
+    for overlay in kodi-9997-wire-output-telemetry-and-scantype.patch kodi-9998-gbm-display-latency.patch kodi-9999-native-width.patch kodi-9999-lookahead-startup-retry.patch; do
+      patch --batch --forward --fuzz=0 -p1 -d "${PKG_BUILD}" < "${PROJECT_DIR}/${PROJECT}/patches/kodi/${overlay}" ||
+        die "NUC11 PCON Kodi patch failed: ${overlay}"
+    done
+  fi
+}
+
 pre_configure_target() {
   # Keep source-location diagnostics useful without embedding build-host paths.
   export CFLAGS+=" -ffile-prefix-map=${ROOT}=/usr/src/libreelec"

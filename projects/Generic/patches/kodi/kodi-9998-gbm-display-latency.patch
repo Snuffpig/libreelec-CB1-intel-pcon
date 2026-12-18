@@ -1,0 +1,140 @@
+--- a/xbmc/windowing/gbm/WinSystemGbm.cpp
++++ b/xbmc/windowing/gbm/WinSystemGbm.cpp
+@@ -8,6 +8,8 @@
+ 
+ #include "WinSystemGbm.h"
+ #include "cores/VideoSourceSideData.h"
++#include <chrono>
++#include <xf86drm.h>
+ #include <cstring>
+ 
+ #include "GBMDPMSSupport.h"
+@@ -18,6 +20,7 @@
+ 
+ #include "cores/VideoPlayer/VideoReferenceClock.h"
+ #include "drm/DRMAtomic.h"
++#include "drm/DRMCrtc.h"
+ #include "drm/DRMDepthHandoff.h"
+ #ifdef HAVE_DVBRIDGE
+ #include "drm/DVBridgeState.h"
+@@ -86,6 +89,19 @@
+ 
+ namespace
+ {
++constexpr int maxVblankAgeInRefreshes = 5;
++
++std::chrono::nanoseconds RefreshPeriod(float refresh)
++{
++  if (!(refresh > 0.0f))
++    return 0ns;
++
++  const std::chrono::duration<double> period{1.0 / static_cast<double>(refresh)};
++  if (period > std::chrono::nanoseconds::max() / maxVblankAgeInRefreshes)
++    return 0ns;
++
++  return std::chrono::duration_cast<std::chrono::nanoseconds>(period);
++}
+ 
+ constexpr const char* BROADCAST_RGB = "Broadcast RGB";
+ constexpr const char* BROADCAST_RGB_AUTOMATIC = "Automatic";
+@@ -1665,6 +1681,48 @@
+     driverLimited = (range && limited && *range == *limited) || IsYuvFormat(*connector, format);
+   }
+   return !driverLimited && m_shaderColorRange == static_cast<int>(ColorRange::LIMITED);
++}
++
++float CWinSystemGbm::GetDisplayLatency()
++{
++  if (!m_DRM || !m_DRM->GetCrtc())
++    return -1.0f;
++
++  const auto period = RefreshPeriod(GetGfxContext().GetFPS());
++  if (period == 0ns)
++    return -1.0f;
++
++  // A blocking flip waits for scanout. A nonblocking flip queues one more frame.
++  constexpr int blockingRefreshes = 1;
++  constexpr int nonBlockingRefreshes = 2;
++  const int refreshes = m_DRM->IsLastFlipNonBlocking() ? nonBlockingRefreshes : blockingRefreshes;
++  return std::chrono::duration<float, std::milli>(refreshes * period).count();
++}
++
++float CWinSystemGbm::GetFrameLatencyAdjustment()
++{
++  const auto* crtc = m_DRM ? m_DRM->GetCrtc() : nullptr;
++  if (!crtc)
++    return 0.0f;
++
++  const auto period = RefreshPeriod(GetGfxContext().GetFPS());
++  if (period == 0ns)
++    return 0.0f;
++
++  uint64_t sequence{0};
++  uint64_t vblank{0};
++  if (drmCrtcGetSequence(m_DRM->GetFileDescriptor(), crtc->GetCrtcId(), &sequence, &vblank) != 0 ||
++      vblank == 0)
++    return 0.0f;
++
++  // DRM and steady_clock both use CLOCK_MONOTONIC on Linux.
++  const std::chrono::steady_clock::time_point lastVblank{std::chrono::nanoseconds{vblank}};
++  const auto elapsed = std::chrono::steady_clock::now() - lastVblank;
++  if (elapsed <= 0ns || elapsed >= maxVblankAgeInRefreshes * period)
++    return 0.0f;
++
++  // Only the elapsed part of the current refresh shortens the remaining wait.
++  return std::chrono::duration<float, std::milli>(elapsed % period).count();
+ }
+ 
+ bool CWinSystemGbm::Hide()
+--- a/xbmc/windowing/gbm/WinSystemGbm.h
++++ b/xbmc/windowing/gbm/WinSystemGbm.h
+@@ -157,6 +157,9 @@
+   {
+     m_videoLayerBridge = std::move(bridge);
+   };
++
++  float GetDisplayLatency() override;
++  float GetFrameLatencyAdjustment() override;
+ 
+   CGBMUtils::CGBMDevice& GetGBMDevice() const { return m_GBM->GetDevice(); }
+   std::shared_ptr<CDRMUtils> GetDrm() const { return m_DRM; }
+--- a/xbmc/windowing/gbm/drm/DRMAtomic.cpp
++++ b/xbmc/windowing/gbm/drm/DRMAtomic.cpp
+@@ -582,6 +582,8 @@
+       CollectDVKernelLog();
+     return reject("atomic-commit", error);
+   }
++  if (rendered || videoLayer)
++    m_lastFlipNonBlocking.store((flags & DRM_MODE_ATOMIC_NONBLOCK) != 0, std::memory_order_relaxed);
+   m_dpHDR10Failures = 0;
+   if (strict)
+   {
+--- a/xbmc/windowing/gbm/drm/DRMUtils.h
++++ b/xbmc/windowing/gbm/drm/DRMUtils.h
+@@ -15,6 +15,7 @@
+ #include "windowing/Resolution.h"
+ #include "windowing/gbm/GBMUtils.h"
+ 
++#include <atomic>
+ #include <utility>
+ #include <vector>
+ 
+@@ -76,6 +77,10 @@
+   const char* GetRenderDevicePath() const { return m_renderDevicePath; }
+   CDRMPlane* GetVideoPlane() const { return m_video_plane; }
+   CDRMPlane* GetGuiPlane() const { return m_gui_plane; }
++  bool IsLastFlipNonBlocking() const
++  {
++    return m_lastFlipNonBlocking.load(std::memory_order_relaxed);
++  }
+   CDRMCrtc* GetCrtc() const { return m_crtc; }
+   CDRMConnector* GetConnector() const { return m_connector; }
+   uint32_t GetModeClock() const { return m_mode ? m_mode->clock : 0; }
+@@ -128,6 +133,7 @@
+ 
+   int m_inFenceFd{-1};
+   int m_outFenceFd{-1};
++  std::atomic<bool> m_lastFlipNonBlocking{false};
+ 
+   std::vector<std::unique_ptr<CDRMPlane>> m_planes;
+ 
