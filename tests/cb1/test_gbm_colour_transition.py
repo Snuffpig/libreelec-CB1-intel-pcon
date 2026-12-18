@@ -89,14 +89,17 @@ struct CWinSystemGbmGLESContext:CWinSystemGbm{
  std::shared_ptr<void>m_nativeDVProperties;
  std::optional<uint64_t>m_hdrDeepColorPrevious,m_queuedHdrMetadata;
  std::optional<bool>m_cb1LimitedRange,m_cb1OrdinaryLimitedRange;
- std::optional<uint64_t>m_cb1LimitedBroadcastRange,m_hdr10AutoColorFormat;
+ std::optional<uint64_t>m_cb1BroadcastRange,m_hdr10AutoColorFormat;
  unsigned hdrPreparations=0;bool guiLimited=false;
  std::shared_ptr<Surface>m_GBM=std::make_shared<Surface>();
  struct EGL{bool TrySwapBuffers(){return true;}}m_eglContext;
  enum class PascalHDRMode {None,Conversion,Native};
  PascalHDRMode m_pascalHDRMode=PascalHDRMode::None;
- struct PascalHDRScanout{void Presented(){assert(false);}}* m_pascalHDRScanout=nullptr;
+ struct PascalHDRScanout{void Presented(){assert(false);}}* m_pascalHDRScanout=nullptr, *m_packedHDR=nullptr;
  std::shared_ptr<gbm_bo> BlitNativePascalHDRFrame(){assert(m_pascalHDRMode!=PascalHDRMode::Native);return {};}
+ bool NativePacked422()const{return false;}
+ bool StageNativeHDR10(bool force){assert(force);return true;}
+ void CompleteNativeHDR10(bool accepted){assert(accepted);}
  bool StageNativePascalHDR10(){assert(false);return false;}
  void StageNativeHDR10Plus(){assert(false);}
  bool HasPendingDVBridgeRestore()const{return m_cb1ConnectorState.Captured();}

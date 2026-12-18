@@ -55,6 +55,8 @@ struct CServiceBroker{struct Cache{unsigned generation=1;unsigned GetVideoProces
  static Cache& GetDataCacheCore(){static Cache c;return c;}};
 struct DRM{virtual ~DRM()=default;};
 struct CDRMAtomic:DRM{
+ bool activating=false;
+ void SetDVActivationPending(bool pending){activating=pending;}
  bool accept=false;unsigned commits=0,failures=0;
  bool StableDPHDR10Rejected() const { return false; }
  std::map<std::string,uint64_t> request;
@@ -107,8 +109,11 @@ struct Window{
  enum class PascalHDRMode {None,Conversion,Native};
  PascalHDRMode m_pascalHDRMode=PascalHDRMode::None,m_priorPascalHDRMode=PascalHDRMode::None;
  void SelectPascalHDRMode(PascalHDRMode mode){m_pascalHDRMode=mode;}
- struct PascalHDRScanout{void Presented(){assert(false);}}* m_pascalHDRScanout=nullptr;
+ struct PascalHDRScanout{void Presented(){assert(false);}}* m_pascalHDRScanout=nullptr, *m_packedHDR=nullptr;
  std::shared_ptr<gbm_bo> BlitNativePascalHDRFrame(){assert(m_pascalHDRMode!=PascalHDRMode::Native);return {};}
+ bool NativePacked422()const{return false;}
+ bool StageNativeHDR10(bool force){assert(force);return true;}
+ void CompleteNativeHDR10(bool accepted){assert(accepted);}
  bool StageNativePascalHDR10(){assert(false);return false;}
  void StageNativeHDR10Plus(){assert(false);}
  unsigned HDR10Framebuffer()const{return 0;}
@@ -220,9 +225,13 @@ int main(int argc,char**argv){
   assert(w.Prepare() && "Accepted ordinary restore poisoned later playback");
  }else if(scenario=="recovery"){
   w.m_dvOrdinaryFrame=false;w.pending=false;w.m_dvRecoveryPending=true;
+  w.m_dvActivating=true;
+  drm->SetDVActivationPending(true);
   assert(!w.Prepare() && w.m_dvRecoveryPending && w.m_dvState.captured);
+  assert(w.m_dvActivating && drm->activating);
   w.restore=true;
   assert(w.Prepare() && !w.m_dvRecoveryPending && !w.m_dvState.captured);
+  assert(!w.m_dvActivating && !drm->activating);
   assert(w.restores==2 && "Rejected restoration must retry through its original owner");
  }else{
   w.m_dvOrdinaryFrame=false;w.m_dvActivating=true;
@@ -365,8 +374,11 @@ struct CWinSystemGbmGLESContext:CWinSystemGbmEGLContext{
  PascalHDRMode m_pascalHDRMode=PascalHDRMode::None;
  void SelectPascalHDRMode(PascalHDRMode mode){m_pascalHDRMode=mode;}
  struct PascalHDRScanout{void Presented(){assert(false);}};
- std::unique_ptr<PascalHDRScanout> m_pascalHDRScanout;
+ std::unique_ptr<PascalHDRScanout> m_pascalHDRScanout,m_packedHDR;
  std::shared_ptr<gbm_bo> BlitNativePascalHDRFrame(){assert(m_pascalHDRMode!=PascalHDRMode::Native);return {};}
+ bool NativePacked422()const{return false;}
+ bool StageNativeHDR10(bool force){assert(force);return true;}
+ void CompleteNativeHDR10(bool accepted){assert(accepted);}
  bool StageNativePascalHDR10(){assert(false);return false;}
  void StageNativeHDR10Plus(){assert(false);}
  void AnnounceCB1Mode(bool){}void CompleteCB1Mode(bool,bool){}

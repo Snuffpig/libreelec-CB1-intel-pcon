@@ -16,8 +16,8 @@ PKG_LONGDESC="A free and open source cross-platform media player."
 PKG_BUILD_FLAGS="+speed"
 
 CB1_KODI_SOURCE_REPOSITORY="https://github.com/CroqueMr/xbmc"
-CB1_KODI_SOURCE_COMMIT="1efdf90e7737794ec3716edfafd16e51de5230dd"
-CB1_KODI_SOURCE_SHA256="73c9b1f5ce7413f8eeb9e4fdc90380f6e5bee25391e0997561c0460d838c6003"
+CB1_KODI_SOURCE_COMMIT="ba026b1ae7b199176e3fb776c15e06c73fd8248e"
+CB1_KODI_SOURCE_SHA256="20abd72e8260431aa739e1f774e928d2c1492d4aa53159a9489ee1274c933272"
 
 if [ "${PROJECT}" = "Generic" ] && [ "${TARGET_ARCH}" = "x86_64" ] && [ "${DISPLAYSERVER}" = "no" ]; then
   # This fork already contains the package and Generic GBM patch series.
@@ -369,15 +369,11 @@ makeinstall_host() {
 
 post_unpack() {
   if [ "${PKG_SKIP_PATCHES}" = "yes" ]; then
+    # NUC11 PCON fork: Kodi fixes on top of the pinned CB1 source.
+    # Drop each kodi-99xx patch once CB1_KODI_SOURCE_COMMIT carries its fix
+    # (see NUC11-PCON.md).
     local LC_ALL=C overlay
-    for overlay in "${PKG_DIR}"/cb1-v2/*.patch; do
-      patch --batch --forward --fuzz=0 -p1 -d "${PKG_BUILD}" < "${overlay}" ||
-        die "Kodi DTM overlay failed: ${overlay##*/}"
-    done
-    # NUC11 PCON fork: Kodi fixes on top of the CB1 overlays.
-    # Drop each kodi-99xx patch once CB1 carries its fix, either in
-    # CB1_KODI_SOURCE_COMMIT or as a cb1-v2 overlay (see NUC11-PCON.md).
-    for overlay in kodi-9996-dvbridge-shader-include.patch kodi-9997-wire-output-telemetry-and-scantype.patch kodi-9998-gbm-display-latency.patch kodi-9999-577-recover-hdr10.patch kodi-9999-577-retire-dv-before-curve.patch kodi-9999-native-width.patch kodi-9999-lookahead-startup-retry.patch; do
+    for overlay in kodi-9997-wire-output-telemetry-and-scantype.patch kodi-9998-gbm-display-latency.patch kodi-9999-native-width.patch kodi-9999-lookahead-startup-retry.patch; do
       patch --batch --forward --fuzz=0 -p1 -d "${PKG_BUILD}" < "${PROJECT_DIR}/${PROJECT}/patches/kodi/${overlay}" ||
         die "NUC11 PCON Kodi patch failed: ${overlay}"
     done
@@ -551,4 +547,3 @@ post_install() {
   enable_service kodi-waitonnetwork.service
   enable_service kodi.service
 }
-

@@ -147,8 +147,9 @@ struct Window {
      assert(!wideSDRMaxBpc && "legacy transport must not assert the AMD guard");
      return !colorFormat;}
  } m_cb1ConnectorState;
+ std::optional<bool> m_cb1LimitedRange=true;
  bool m_cb1RestoringPreferences=false,m_hdrConversion=false;
- std::optional<uint64_t> m_cb1LimitedBroadcastRange,m_hdr10AutoColorFormat;
+ std::optional<uint64_t> m_cb1BroadcastRange,m_hdr10AutoColorFormat;
  void ApplyColorspace(){}
  std::optional<int> m_queuedColorspace;
  int GetOutputBitDepth(){return 8;}
@@ -168,10 +169,13 @@ struct Window {
  enum class PascalHDRMode {None,Conversion,Native};
  PascalHDRMode m_pascalHDRMode=PascalHDRMode::None;
  std::shared_ptr<gbm_bo> BlitNativePascalHDRFrame(){assert(m_pascalHDRMode!=PascalHDRMode::Native);return {};}
+ bool NativePacked422()const{return false;}
+ bool StageNativeHDR10(bool force){assert(force);return true;}
+ void CompleteNativeHDR10(bool accepted){assert(accepted);}
  bool StageNativePascalHDR10(){assert(false);return false;}
  void StageNativeHDR10Plus(){assert(false);}
  struct AlternateScanout {unsigned accepted{};void Presented(){++accepted;}};
- AlternateScanout scanout;AlternateScanout* m_pascalHDRScanout=&scanout;
+ AlternateScanout scanout;AlternateScanout* m_pascalHDRScanout=&scanout, *m_packedHDR=nullptr;
  struct EGL {bool TrySwapBuffers(){return true;}} m_eglContext;
  bool PrepareOrdinaryDVOutput(void*){return true;}
  // No authored native curve is requested by this transport restoration fixture.

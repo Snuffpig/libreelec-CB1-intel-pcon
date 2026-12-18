@@ -1,8 +1,8 @@
 {
   "Release": {
-    "version": "CB1-R2.2.0",
-    "tag": "R2.2.0",
-    "image": "LibreELEC-x86_64-13.0-CB1-R2.2.0"
+    "version": "CB1-R2.2.1",
+    "tag": "R2.2.1",
+    "image": "LibreELEC-x86_64-13.0-CB1-R2.2.1"
   },
   "LibreELEC": {
     "version": "13 Beta 1 (12.95.1)",
@@ -13,7 +13,7 @@
     "version": "22.0 RC2",
     "revision": "d686683a55d50e576dd282f53fb2bf9914931b38",
     "modified": true,
-    "source_revision": "1efdf90e7737794ec3716edfafd16e51de5230dd"
+    "source_revision": "ba026b1ae7b199176e3fb776c15e06c73fd8248e"
   },
   "Linux": {
     "version": "7.4-rc4",
@@ -28,7 +28,7 @@
     "version": "7.387.0",
     "revision": "275f7dea27924cdd34ab2e6c20e448b6bc4fab65",
     "modified": true,
-    "source_revision": "5f00846ac146d6afd8dd024ca070230994913e89"
+    "source_revision": "9b7da4bbdae164f01fc847599085a7bb29562211"
   },
   "Mesa": {
     "version": "26.3.0",
@@ -43,8 +43,8 @@
     "modified": false
   },
   "CB1": {
-    "version": "2.1",
-    "revision": "fbb38da4291b226d944119fdfe52e1f940c6f63a",
+    "version": "2.3",
+    "revision": "6d32d759efc3b4814ba9539fdb5733b092146571",
     "base_revision": "b852bd0b5e4c1422e0aa5e005520bca765dcb00a",
     "modified": true,
     "historical_revision": "R1.0.0-RC4-Preview:CB1/"

@@ -186,6 +186,13 @@
       "drivers/net/wireless/mediatek/mt76/mt792x.h": "Keep the active MT7925 association owner on the shared PHY."
     }
   },
+  "projects/Generic/patches/linux/0105-drm-i915-dip-write-header-last.patch": {
+    "summary": "Backport Linux 05a8c5ba73a4 to write Intel display packet headers last",
+    "component": "linux",
+    "files": {
+      "drivers/gpu/drm/i915/display/intel_hdmi.c": "Program the complete DIP payload and ECC padding before the header on the shared i915 and Xe display path."
+    }
+  },
   "projects/Generic/patches/linux/linux-9900-00-drivers__gpu__drm__i915__display__intel_atomic.c.patch": {
     "summary": "Expose the validated Dolby Vision connector control",
     "component": "linux",
@@ -2504,16 +2511,6 @@
       "include/drm/drm_dvbridge.h": "Define canonical and rounded fractional CTA timing admission."
     }
   },
-  "packages/mediacenter/kodi/cb1-v2/0133-kodi-displayport-hdr10.patch": {
-    "owner": "Admit guarded HDR10 conversion on external DisplayPort and restore the connector after playback.",
-    "files": {
-      "xbmc/windowing/gbm/WinSystemGbmGLContext.cpp": "Check HDR10 depth and select the Pascal scanout on eligible external DP.",
-      "xbmc/windowing/gbm/WinSystemGbmGLESContext.cpp": "Apply the same guarded HDR10 policy as the desktop GL backend.",
-      "xbmc/windowing/gbm/drm/DRMAtomic.cpp": "Clear inherited DP HDR state in the first accepted SDR transaction.",
-      "xbmc/windowing/gbm/drm/DRMConnector.h": "Require verified TMDS routing before offering dynamic HDR10+ on a DP connector.",
-      "xbmc/windowing/gbm/drm/DRMAtomic.h": "Track repeated static HDR10 DisplayPort commit failures for bounded recovery."
-    }
-  },
   "projects/Generic/patches/linux/linux-9993-amd-displayport-hdr10.patch": {
     "owner": "Validate the AMD DisplayPort HDR10 stream and its active converter limits.",
     "files": {
@@ -2528,10 +2525,11 @@
       "drivers/gpu/drm/i915/display/intel_dp.c": "Try guarded deep-color formats before accepting a link configuration."
     }
   },
-  "projects/Generic/patches/linux/linux-9995-nvidia-rtx5090-fbdev-flip-deadlock.patch": {
-    "owner": "Prevent the RTX 5090 fbdev worker from blocking flip completion.",
+  "projects/Generic/patches/linux/linux-9995-nvidia-blackwell-fbdev-flip-deadlock.patch": {
+    "owner": "Prevent the NVIDIA Blackwell fbdev worker from blocking flip completion.",
     "files": {
-      "drivers/gpu/drm/clients/drm_fbdev_helper.c": "Use the existing atomic plane and CRTC locks without the outer config mutex on RTX 5090."
+      "drivers/gpu/drm/clients/drm_fbdev_helper.c": "Use the existing atomic plane and CRTC locks without the outer config mutex on NVIDIA Blackwell.",
+      "include/drm/drm_cb1_nvidia.h": "Share the GB20x PCI device list with the NVIDIA DRM protection worker."
     }
   },
   "packages/graphics/nvidia-pascal-modeset/patches/nvidia-pascal-modeset-9016-static-hdr-displayport.patch": {
@@ -2559,8 +2557,8 @@
       "src/nvidia-modeset/src/nvkms-hdmi.c": "Require the sink VSC extended colorimetry capability for guarded DP HDR10."
     }
   },
-  "packages/graphics/nvidia-open-kernel-modules/patches/nvidia-open-kernel-modules-9019-rtx5090-cp-flip-deadlock.patch": {
-    "owner": "Prevent the RTX 5090 NVIDIA protection worker from blocking flip completion.",
+  "packages/graphics/nvidia-open-kernel-modules/patches/nvidia-open-kernel-modules-9019-blackwell-cp-flip-deadlock.patch": {
+    "owner": "Prevent the NVIDIA Blackwell protection worker from blocking flip completion.",
     "files": {
       "kernel-open/nvidia-drm/nvidia-drm-drv.c": "Wait for the connection lock with the global mutex free and retry pending protection work if needed."
     }
@@ -2577,35 +2575,116 @@
       "src/nvidia-modeset/src/nvkms-hdmi.c": "Request underscan for the modern TV-led VSIF without changing the image."
     }
   },
-  "packages/mediacenter/kodi/cb1-v2/0134-refresh-subtitles-while-paused.patch": {
-    "owner": "Refresh subtitles at presentation while preserving CB1 subtitle clocks.",
-    "files": {
-      "xbmc/cores/VideoPlayer/MediaPipelineWebOS.cpp": "Use the shared overlay renderer for WebOS.",
-      "xbmc/cores/VideoPlayer/MediaPipelineWebOS.h": "Remove the old WebOS overlay queue and duplicate subtitle settings.",
-      "xbmc/cores/VideoPlayer/VideoPlayer.cpp": "Give RenderManager the overlay container and invalidate subtitle presentation on seek.",
-      "xbmc/cores/VideoPlayer/VideoPlayerVideo.cpp": "Select overlays at presentation instead of decoded-frame submission.",
-      "xbmc/cores/VideoPlayer/VideoPlayerVideo.h": "Share subtitle settings with RenderManager.",
-      "xbmc/cores/VideoPlayer/VideoPlayerWebOS.cpp": "Use the shared overlay owner in both WebOS player configurations.",
-      "xbmc/cores/VideoPlayer/VideoRenderers/OverlayRenderer.cpp": "Select at the current subtitle clock and compare the presented overlay selection across queue slots.",
-      "xbmc/cores/VideoPlayer/VideoRenderers/OverlayRenderer.h": "Own shared subtitle settings and weak references to the last displayed selection.",
-      "xbmc/cores/VideoPlayer/VideoRenderers/RenderManager.cpp": "Refresh overlays at the presented timestamp and discard pre-seek subtitle state.",
-      "xbmc/cores/VideoPlayer/VideoRenderers/RenderManager.h": "Share subtitle controls and track whether the selected frame has a usable presentation time.",
-      "xbmc/cores/VideoPlayer/test/CMakeLists.txt": "Register the subtitle overlay test fixture.",
-      "xbmc/cores/VideoPlayer/test/TestOverlayRenderer.cpp": "Exercise pause, timing, forced captions, and bitmap groups."
-    }
-  },
-  "packages/mediacenter/kodi/cb1-v2/0135-keep-audio-device-open-while-paused.patch": {
-    "owner": "Keep the audio device open during an active pause when keep-alive is enabled.",
-    "files": {
-      "xbmc/cores/AudioEngine/Engines/ActiveAE/ActiveAE.cpp": "Preserve pause on reconfigure and notify the sink on resume.",
-      "xbmc/cores/AudioEngine/Engines/ActiveAE/ActiveAESink.cpp": "Honor Off during pause and keep the normal stop timeout.",
-      "xbmc/cores/AudioEngine/Engines/ActiveAE/ActiveAESink.h": "Track a pause independently of streaming."
-    }
-  },
   "packages/graphics/nvidia-open-kernel-modules/patches/nvidia-open-kernel-modules-9022-lldv-effective-plane-opacity.patch": {
     "owner": "Check effective LLDV plane opacity on NVIDIA.",
     "files": {
       "kernel-open/nvidia-drm/nvidia-drm-connector.c": "Require opaque alpha only on planes exposing an alpha property."
+    }
+  },
+  "projects/Generic/patches/linux/linux-9996-hdr10-native-ycbcr.patch": {
+    "owner": "enforce native HDR10 HDMI YCbCr requests on Intel and AMD.",
+    "files": {
+      "drivers/gpu/drm/i915/display/intel_atomic.c": "Accept the new HDMI enum value while preserving DP limits.",
+      "drivers/gpu/drm/i915/display/intel_hdmi.c": "Require YCbCr 4:4:4 at ten bits with PQ and BT.2020 on native HDMI.",
+      "drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c": "Constrain mode selection to the requested HDMI encoding and depth.",
+      "drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_dv.c": "Check exact HDMI requests before and after DC bandwidth selection.",
+      "drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_dv.h": "Define distinct ten-bit HDMI encodings."
+    }
+  },
+  "packages/graphics/nvidia-open-kernel-modules/patches/nvidia-open-kernel-modules-9023-hdr10-native-ycbcr.patch": {
+    "owner": "verify native HDR10 YCbCr output at ten bits.",
+    "files": {
+      "kernel-open/nvidia-drm/nvidia-drm-connector.c": "Request the exact YCbCr encoding for static HDR10.",
+      "kernel-open/nvidia-drm/nvidia-drm-drv.c": "Advertise both ten-bit HDMI encodings.",
+      "src/nvidia-modeset/src/nvkms-hdmi.c": "Reject substitutions of encoding, range or precision."
+    }
+  },
+  "packages/graphics/nvidia-pascal-modeset/patches/nvidia-pascal-modeset-9018-hdr10-native-ycbcr.patch": {
+    "owner": "retain exact HDR10 YCbCr 444 through modeset.",
+    "files": {
+      "kernel-open/nvidia-drm/nvidia-drm-connector.c": "Validate static PQ and pass the exact request to the modeset owner.",
+      "kernel-open/nvidia-drm/nvidia-drm-drv.c": "Advertise the HDMI 4:4:4 ten-bit request.",
+      "src/common/inc/nvkms-cb1-vsif.h": "Keep the exact request distinct from packed transport.",
+      "src/nvidia-modeset/kapi/src/nvkms-kapi.c": "Prevent automatic 4:2:2 selection from overriding 4:4:4.",
+      "src/nvidia-modeset/src/nvkms-hdmi.c": "Validate the resolved HDMI pixel depth.",
+      "src/nvidia-modeset/src/nvkms-modeset.c": "Require compatible EDID, limited BT.2020 and PQ on the selected head."
+    }
+  },
+  "packages/graphics/nvidia-open-kernel-modules/patches/nvidia-open-kernel-modules-9015-lldv-packed-neutral-plane.patch": {
+    "owner": "Preserve the packed 12-bit LLDV carrier on R620.",
+    "files": {
+      "kernel-open/nvidia-drm/nvidia-drm-connector.c": "Validate connector capabilities and pass the selected transport to NVKMS."
+    }
+  },
+  "packages/graphics/nvidia-open-kernel-modules/patches/nvidia-open-kernel-modules-9016-native-hdr10-422-12.patch": {
+    "owner": "Validate exact native HDR10 YCbCr422 at 12 bpc.",
+    "files": {
+      "kernel-open/nvidia-drm/nvidia-drm-connector.c": "Validate connector capabilities and pass the selected transport to NVKMS.",
+      "kernel-open/nvidia-drm/nvidia-drm-connector.h": "Store the connector selection with the atomic state.",
+      "kernel-open/nvidia-drm/nvidia-drm-drv.c": "Register the matching connector property.",
+      "src/common/inc/nvkms-cb1-hdr.h": "Pass the connector selection to the open modeset module.",
+      "src/nvidia-modeset/src/nvkms-hdmi.c": "Check the selected HDMI format and emit the requested transport."
+    }
+  },
+  "packages/graphics/nvidia-open-kernel-modules/patches/nvidia-open-kernel-modules-9017-native-sdr-ycbcr.patch": {
+    "owner": "Expose native SDR YCbCr HDMI selection.",
+    "files": {
+      "kernel-open/nvidia-drm/nvidia-drm-connector.c": "Validate connector capabilities and pass the selected transport to NVKMS.",
+      "kernel-open/nvidia-drm/nvidia-drm-connector.h": "Store the connector selection with the atomic state.",
+      "kernel-open/nvidia-drm/nvidia-drm-drv.c": "Register the matching connector property.",
+      "kernel-open/nvidia-drm/nvidia-drm-priv.h": "Keep the device property handle.",
+      "src/common/inc/nvkms-cb1-hdr.h": "Pass the connector selection to the open modeset module.",
+      "src/nvidia-modeset/kapi/src/nvkms-kapi.c": "Transfer the selected format to the head request.",
+      "src/nvidia-modeset/src/nvkms-hdmi.c": "Check the selected HDMI format and emit the requested transport."
+    }
+  },
+  "packages/graphics/nvidia-pascal-modeset/patches/nvidia-pascal-modeset-9013-lldv-packed-422-12.patch": {
+    "owner": "Expose packed 12-bit LLDV on R580 HDMI.",
+    "files": {
+      "kernel-open/nvidia-drm/nvidia-drm-connector.c": "Validate connector capabilities and pass the selected transport to NVKMS.",
+      "kernel-open/nvidia-drm/nvidia-drm-drv.c": "Register the matching connector property."
+    }
+  },
+  "packages/graphics/nvidia-pascal-modeset/patches/nvidia-pascal-modeset-9014-packed-hdr10-422-12.patch": {
+    "owner": "Add guarded packed HDR10 on R580 HDMI.",
+    "files": {
+      "kernel-open/nvidia-drm/nvidia-drm-connector.c": "Validate connector capabilities and pass the selected transport to NVKMS.",
+      "kernel-open/nvidia-drm/nvidia-drm-connector.h": "Store the connector selection with the atomic state.",
+      "kernel-open/nvidia-drm/nvidia-drm-drv.c": "Register the matching connector property.",
+      "src/common/inc/nvkms-cb1-vsif.h": "Keep the format selection on the Pascal modeset request.",
+      "src/nvidia-modeset/kapi/src/nvkms-kapi.c": "Transfer the selected format to the head request.",
+      "src/nvidia-modeset/src/nvkms-hdmi.c": "Check the selected HDMI format and emit the requested transport.",
+      "src/nvidia-modeset/src/nvkms-modeset.c": "Check the final format after link selection."
+    }
+  },
+  "packages/graphics/nvidia-pascal-modeset/patches/nvidia-pascal-modeset-9015-native-sdr-ycbcr.patch": {
+    "owner": "Expose native SDR YCbCr HDMI selection.",
+    "files": {
+      "kernel-open/nvidia-drm/nvidia-drm-connector.c": "Validate connector capabilities and pass the selected transport to NVKMS.",
+      "kernel-open/nvidia-drm/nvidia-drm-connector.h": "Store the connector selection with the atomic state.",
+      "kernel-open/nvidia-drm/nvidia-drm-drv.c": "Register the matching connector property.",
+      "kernel-open/nvidia-drm/nvidia-drm-priv.h": "Keep the device property handle.",
+      "src/common/inc/nvkms-cb1-vsif.h": "Keep the format selection on the Pascal modeset request.",
+      "src/nvidia-modeset/kapi/src/nvkms-kapi.c": "Transfer the selected format to the head request.",
+      "src/nvidia-modeset/src/nvkms-modeset.c": "Check the final format after link selection."
+    }
+  },
+  "projects/Generic/patches/linux/linux-9988-amd-hdr10-422-12.patch": {
+    "owner": "Validate exact HDR10 YCbCr 4:2:2 at twelve bits.",
+    "files": {
+      "drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.h": "Store the HDR10 guard in the atomic connector state.",
+      "drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c": "Restrict exact output selection to twelve-bit 4:2:2.",
+      "drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_dv.c": "Check the stream, PQ metadata and scanout before modeset.",
+      "drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_dv.h": "Define the exact 4:2:2 guard."
+    }
+  },
+  "projects/Generic/patches/linux/linux-9990-intel-hdr10-packed-422-12.patch": {
+    "owner": "Validate exact HDR10 YCbCr 4:2:2 at twelve bits.",
+    "files": {
+      "drivers/gpu/drm/i915/display/intel_atomic.c": "Accept the packed HDMI enum value.",
+      "drivers/gpu/drm/i915/display/intel_display.c": "Require a neutral carrier on the primary plane.",
+      "drivers/gpu/drm/i915/display/intel_display_types.h": "Store the multi-value guard.",
+      "drivers/gpu/drm/i915/display/intel_hdmi.c": "Advertise and validate packed HDR10 HDMI output."
     }
   }
 }
