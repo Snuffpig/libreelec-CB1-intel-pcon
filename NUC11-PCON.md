@@ -50,6 +50,10 @@ Boot check: `dmesg | grep "PCON audio fixups enabled"` confirms the HDA side is 
 
 ## How playback works with the defaults
 
+> **Leave Kodi menu output set to SDR on the PS185.** With `i915.pcon_sdr_420=1` (the default), the 4K60 SDR menu already keeps the converter at 10/12 bpc (12 bpc on the Bravia 7). Once the 2 s settle window has passed, HDR10 can start without a delayed link retrain interrupting bitstream audio.
+>
+> An HDR10 menu still requires a modeset when switching from 60 Hz to a 23.976 Hz film and can add a resync for SDR BT.709 playback. A TV-led Dolby Vision menu uses an 8-bit RGB tunnel, so starting HDR10 from that menu could trigger the settle window and retrain again.
+
 * **GUI:** a 4K60 GUI runs as 10/12-bit YCbCr 4:2:0 (check with `modetest -c`: `CB1_OUTPUT_FORMAT` 4 = 4:2:0, `CB1_OUTPUT_BPC`). A 1080p GUI runs as 10/12-bit RGB and also works.
 * **Starting an HDR10 film:** one modeset for the refresh/resolution change and HDR10 enablement (`GMP 0 -> 1`; one TV resync). Because the 4K60 4:2:0 (or 1080p) GUI is already settled at 10+ bpc, there is no 2 s `linux-9957` retrain, and live HDR metadata updates (`1 -> 1`) run as a fastset without interrupting HBR audio.
 * **4K60 HDR10/HLG from a 4K60 GUI:** both run as 12-bit YCbCr 4:2:0 on the test TV (pipe bpp 36); `SDR -> HDR10` (`GMP 0 -> 1`) and `BT.2020 <-> BT.709` switches take one modeset so the PS185 updates DRM and AVI InfoFrames, while live HDR metadata updates (`1 -> 1`) and same-gamut `HDR10 -> SDR BT.2020` run as fastsets with no TV resync.
