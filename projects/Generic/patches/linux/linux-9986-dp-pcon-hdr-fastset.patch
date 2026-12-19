@@ -1,25 +1,24 @@
 From: Snuffpig <181518943+Snuffpig@users.noreply.github.com>
 Subject: [PATCH] drm/i915: switch HDR metadata on onboard DP-to-HDMI PCONs as a fastset
 
-Turning HDR10/HLG on or off changes infoframes.enable (GMP DIP) and the VSC
-SDP colorimetry, which i915 treats as a full modeset. On an onboard PCON that
-costs a TV resync and tears down display audio; when the player switches HDR
-on right after starting an HBR bitstream (Kodi does this when the mode change
-and the HDR switch arrive in separate commits), the audio teardown overlaps
-the HDA HBR bring-up and can latch the Gen12 audio backend fault.
+Changing HDR10/HLG metadata or turning it off changes the GMP DIP, which i915
+treats as a full modeset. On an onboard PCON that costs a TV resync and tears
+down display audio while a bitstream may be playing.
 
 With i915.pcon_hdr_fastset=1 (default; 0 disables), on a PCON board
 already at >= 10 bpc with an unchanged pipe_bpp and output format, and no
-vendor InfoFrame (never Dolby Vision or LLDV), the HDR switch is applied as a
-fastset: intel_ddi_update_pipe_dp() rewrites the DIPs and MSA live, with no
-pipe or audio teardown.
+vendor InfoFrame (never Dolby Vision or LLDV), metadata updates and turning
+HDR off with the same colorimetry are applied as a fastset:
+intel_ddi_update_pipe_dp() rewrites the DIPs and MSA live, with no pipe or
+audio teardown.
 
-Verified on CM11EBV58W (PS185) + Sony Bravia 7 + Samsung Q990F (eARC): with
-the output already at 10 bpc, the PS185 latches HDR10 from the live DIP
-update, and HDR10 starts with DTS-HD MA / TrueHD no longer trip the Gen12
-audio fault that the separate HDR modeset caused mid HBR start-up. A rarer
-fault on the HBR -> PCM switch at stop remains (handled by linux-9956's
-recovery).
+Two changes still take a full modeset, because the PS185 needs one: turning
+HDR10 on (it does not latch HDR10 from a live update) and changing between
+BT.2020 and BT.709 (it does not reset its HDMI AVI InfoFrame).
+
+Verified on CM11EBV58W (PS185) + Sony Bravia 7 + Samsung Q990F (eARC). The
+Gen12 audio backend fault that a modeset during a bitstream start could cause
+is dealt with in linux-9956.
 
 diff --git a/drivers/gpu/drm/i915/display/intel_display.c b/drivers/gpu/drm/i915/display/intel_display.c
 index 42072f557..dd104cb76 100644
@@ -31,8 +30,8 @@ index 42072f557..dd104cb76 100644
  
 +/*
 + * i915.pcon_hdr_fastset=1: on an onboard DP-to-HDMI PCON that is already at
-+ * 10 bpc or more, switching HDR10/HLG metadata on or off (the DRM InfoFrame
-+ * in the GMP DIP plus the VSC SDP colorimetry) is applied as a fastset.
++ * 10 bpc or more, changing HDR10/HLG metadata or turning it off (the DRM
++ * InfoFrame in the GMP DIP) is applied as a fastset. Turning it on is not.
 + * intel_ddi_update_pipe_dp() rewrites the DIPs without taking the pipe or
 + * audio down, so the TV does not resync and an HBR audio stream that is
 + * already running is not interrupted. Never for Dolby Vision or LLDV.
