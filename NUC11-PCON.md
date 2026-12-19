@@ -124,7 +124,6 @@ These come from several long debugging sessions on a NUC 11 + PS185 + Bravia 7 +
 **Assumptions, not confirmed**
 
 * **Mode change teardown.** When a mode change takes the link down, i915 changes the audio timing register and invalidates the ELD while the output is still on. A normal stop turns the output off first. This is the main suspect for the rare fault, but no trace has caught it.
-* **Clipped first sound.** The output now waits for data and then for one frame before it unmutes, and a change of audio format can add up to 0.5 s. The first moment of sound after a start or track change could be lost. This has not been checked by ear.
 * **Timing values.** The 10 ms, 50 ms and 500 ms waits were found by testing on one PS185. Another converter may need different ones.
 * **Other hardware.** The `0x65f20` handling applies to display version 12 only and has only been tested on a Tiger Lake NUC 11. Whether other Intel generations have the same fault is not known.
 
