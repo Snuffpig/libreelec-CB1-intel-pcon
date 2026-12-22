@@ -577,6 +577,7 @@
     "tests/cb1/test_bluray_overlay_order.py": "538775e911baa402d135669964fb31e021a121bf66ee06d95e1068777a9bf27c",
     "tests/cb1/test_bluray_pairing.py": "04c1cbc3f4cfa386de7e6f243c2aa51f5ec544e48b41f15696de63fca93e216f",
     "tests/cb1/test_bluray_playlist_names.py": "11c224d44fb939c0a83af40ed412900600a16e391389511cc27f6aceac74f3fa",
+    "tests/cb1/test_bluray_playlist_streams.py": "b773aff33e05b5e771ec4a157774d38617a0a42ad92b0c2aef51256bf6d0386f",
     "tests/cb1/test_bluray_seamless_playitem.py": "46df8a46604e6070775820364c893fda43b9cc82f90fd61b412efde2f150a0be",
     "tests/cb1/test_bluray_still_source.py": "db966bee9dbbd93f4dd0d4c2b9bcbfa21bb956328f310d87b449c314b195a8ef",
     "tests/cb1/test_bluray_subtitle_retirement.py": "a7ade6c27ead5613d7af0233de2a6992fb15a7ee6e3ddd58d26fd914937dcd21",
