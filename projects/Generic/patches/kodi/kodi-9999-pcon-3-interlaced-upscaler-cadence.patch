@@ -1,0 +1,152 @@
+From d6ea50a021b35138fd5c98d07edb0698f128597d Mon Sep 17 00:00:00 2001
+From: Snuffpig <181518943+Snuffpig@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 10:18:44 +0000
+Subject: [PATCH] VideoPlayer: seed upscaler cadence with field rate for
+ interlaced streams
+
+When the frame-rate upscaling rule is active, CVideoPlayerVideo::OpenStream
+seeded the initial upscaler cadence from the raw container frame rate
+(hint.fpsrate / hint.fpsscale) without accounting for interlaced streams that
+double-rate deinterlace to 50 or 59.94 fps.
+
+This started 50i and 60i playback in the <= 30 fps upscaler bucket (such as
+CB1 NScale), dropping refreshes during the first ~200 ms before OutputCadence
+observed 9 deinterlaced intervals and switched mid-start to the > 30 fps
+bucket (CB1 NScale Fast), causing a ~100 to 130 ms synchronous shader-compile
+stall on the render thread.
+
+Double the initial source rate for interlaced streams unless a non-doubling
+deinterlace method is selected, matching CVideoPlayer::OpenVideoStream's
+interlaced refresh-rate calculation. OutputCadence still tracks the actual
+queued picture cadence and switches down if an interlaced-flagged stream
+delivers progressive 25p or 30p frames.
+---
+ xbmc/cores/VideoPlayer/VideoPlayerVideo.cpp    |  6 +++++-
+ .../VideoRenderers/RenderManager.cpp           |  4 ++--
+ .../VideoPlayer/VideoRenderers/RenderManager.h |  2 +-
+ .../VideoRenderers/UpscalerPlaybackSelection.h |  5 +++--
+ .../VideoRenderers/UpscalerSettings.h          | 18 +++++++++++++++++-
+ xbmc/settings/Settings.cpp                     |  4 ++--
+ 6 files changed, 30 insertions(+), 9 deletions(-)
+
+diff --git a/xbmc/cores/VideoPlayer/VideoPlayerVideo.cpp b/xbmc/cores/VideoPlayer/VideoPlayerVideo.cpp
+index acb93d792c..71e5b06fa2 100644
+--- a/xbmc/cores/VideoPlayer/VideoPlayerVideo.cpp
++++ b/xbmc/cores/VideoPlayer/VideoPlayerVideo.cpp
+@@ -14,6 +14,7 @@
+ #include "DVDCodecs/Video/DVStreamTelemetry.h"
+ #include "DVDCodecs/Video/DVPlaybackInfo.h"
+ #include "DVDCodecs/Video/DVPlaybackNotification.h"
++#include "VideoRenderers/UpscalerSettings.h"
+ #include "utils/DVBridgeDiagnosticLog.h"
+ #include "utils/DVBridgeDiagnosticState.h"
+ #include "utils/DVBridgeOverlayTrace.h"
+@@ -196,7 +197,10 @@ void CVideoPlayerVideo::OpenStream(CDVDStreamInfo& hint, std::unique_ptr<CDVDVid
+ #ifdef HAVE_DVBRIDGE
+   m_playbackGeneration=DVBRIDGE::PlaybackNotification::Generation();
+   m_fixedTonePeakToken = DVBRIDGE::fixedTonePeakToken.load(std::memory_order_relaxed);
+-  m_renderManager.StartUpscalerCadence(hint.fpsrate, hint.fpsscale);
++  const bool doubleRate = hint.interlaced &&
++      KODI::VIDEO::UPSCALER::DoubleRateDeinterlace(
++          m_processInfo.GetVideoSettings().m_InterlaceMethod);
++  m_renderManager.StartUpscalerCadence(hint.fpsrate, hint.fpsscale, doubleRate);
+ #endif
+ #ifdef HAVE_DVBRIDGE
+   m_diagnosticRender.Reset();
+diff --git a/xbmc/cores/VideoPlayer/VideoRenderers/RenderManager.cpp b/xbmc/cores/VideoPlayer/VideoRenderers/RenderManager.cpp
+index de728199ed..08d6765b88 100644
+--- a/xbmc/cores/VideoPlayer/VideoRenderers/RenderManager.cpp
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/RenderManager.cpp
+@@ -1715,11 +1715,11 @@ void CRenderManager::BindUpscalerPlayback(uint64_t token)
+   m_upscalerToken = token;
+ }
+ 
+-void CRenderManager::StartUpscalerCadence(int rate, int scale)
++void CRenderManager::StartUpscalerCadence(int rate, int scale, bool doubleRate)
+ {
+   std::unique_lock lock(m_presentlock);
+   m_upscalerCadence = {};
+-  KODI::VIDEO::UPSCALER::SetSourceRate(m_upscalerToken, rate, scale);
++  KODI::VIDEO::UPSCALER::SetSourceRate(m_upscalerToken, rate, scale, doubleRate);
+ }
+ #endif
+ 
+diff --git a/xbmc/cores/VideoPlayer/VideoRenderers/RenderManager.h b/xbmc/cores/VideoPlayer/VideoRenderers/RenderManager.h
+index 9d87bac0ac..11f0d29991 100644
+--- a/xbmc/cores/VideoPlayer/VideoRenderers/RenderManager.h
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/RenderManager.h
+@@ -138,7 +138,7 @@ public:
+                        bool observeCadence = false);
+ #ifdef HAVE_DVBRIDGE
+   void BindUpscalerPlayback(uint64_t token);
+-  void StartUpscalerCadence(int rate, int scale);
++  void StartUpscalerCadence(int rate, int scale, bool doubleRate = false);
+ #endif
+   void SetSubtitlesEnabled(bool enabled) { m_overlays.SetSubtitlesEnabled(enabled); }
+   bool IsSubtitlesEnabled() const { return m_overlays.IsSubtitlesEnabled(); }
+diff --git a/xbmc/cores/VideoPlayer/VideoRenderers/UpscalerPlaybackSelection.h b/xbmc/cores/VideoPlayer/VideoRenderers/UpscalerPlaybackSelection.h
+index 3d2c654420..36b387d02f 100644
+--- a/xbmc/cores/VideoPlayer/VideoRenderers/UpscalerPlaybackSelection.h
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/UpscalerPlaybackSelection.h
+@@ -106,10 +106,11 @@ public:
+     }
+   }
+ 
+-  bool SetSourceRate(uint64_t token, int rate, int scale)
++  bool SetSourceRate(uint64_t token, int rate, int scale, bool doubleRate = false)
+   {
++    const int64_t effectiveRate = doubleRate ? 2LL * rate : rate;
+     const auto cadence = rate <= 0 || scale <= 0 ? Cadence::Unknown :
+-        rate > 30LL * scale ? Cadence::Above30 : Cadence::AtMost30;
++        effectiveRate > 30LL * scale ? Cadence::Above30 : Cadence::AtMost30;
+     return SetCadence(token, cadence);
+   }
+ 
+diff --git a/xbmc/cores/VideoPlayer/VideoRenderers/UpscalerSettings.h b/xbmc/cores/VideoPlayer/VideoRenderers/UpscalerSettings.h
+index a2c29690f9..a73183ac3d 100644
+--- a/xbmc/cores/VideoPlayer/VideoRenderers/UpscalerSettings.h
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/UpscalerSettings.h
+@@ -50,7 +50,23 @@ int Requested(unsigned int sourceWidth, unsigned int sourceHeight);
+ uint64_t BeginPlayback(const std::string& path);
+ std::optional<int> RuleMethod(unsigned int sourceWidth, unsigned int sourceHeight);
+ std::optional<std::string> FolderPathForSettings(const std::string& path);
+-void SetSourceRate(uint64_t token, int rate, int scale);
++constexpr bool DoubleRateDeinterlace(EINTERLACEMETHOD method)
++{
++  switch (method)
++  {
++    case VS_INTERLACEMETHOD_NONE:
++    case VS_INTERLACEMETHOD_RENDER_BLEND:
++    case VS_INTERLACEMETHOD_RENDER_WEAVE:
++    case VS_INTERLACEMETHOD_VDPAU_INVERSE_TELECINE:
++    case VS_INTERLACEMETHOD_VDPAU_TEMPORAL_HALF:
++    case VS_INTERLACEMETHOD_VDPAU_TEMPORAL_SPATIAL_HALF:
++    case VS_INTERLACEMETHOD_DEINTERLACE_HALF:
++      return false;
++    default:
++      return true;
++  }
++}
++void SetSourceRate(uint64_t token, int rate, int scale, bool doubleRate = false);
+ void SetOutputCadence(uint64_t token, bool above30);
+ void EndPlayback(uint64_t token);
+ uint64_t PlaybackToken();
+diff --git a/xbmc/settings/Settings.cpp b/xbmc/settings/Settings.cpp
+index 25f99f5344..8160fa244f 100644
+--- a/xbmc/settings/Settings.cpp
++++ b/xbmc/settings/Settings.cpp
+@@ -971,9 +971,9 @@ uint64_t KODI::VIDEO::UPSCALER::BeginPlayback(const std::string& path)
+   return playbackSelection.BeginPolicy(ReadPolicy(*settings, path));
+ }
+ 
+-void KODI::VIDEO::UPSCALER::SetSourceRate(uint64_t token, int rate, int scale)
++void KODI::VIDEO::UPSCALER::SetSourceRate(uint64_t token, int rate, int scale, bool doubleRate)
+ {
+-  playbackSelection.SetSourceRate(token, rate, scale);
++  playbackSelection.SetSourceRate(token, rate, scale, doubleRate);
+ }
+ 
+ void KODI::VIDEO::UPSCALER::SetOutputCadence(uint64_t token, bool above30)
+-- 
+2.47.3
+
