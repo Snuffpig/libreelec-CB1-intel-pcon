@@ -54,7 +54,7 @@ Blob* drmModeGetPropertyBlob(int,uint64_t){return nullptr;}void drmModeFreePrope
 struct CWinSystemGbmGLESContext {
  std::shared_ptr<CDRMUtils> m_DRM=std::make_shared<CDRMAtomic>();
  CDVBridgeState m_dvState,m_cb1ConnectorState;
- struct{struct{struct{int gamut=1;}sdr;}policy;unsigned hdr10Reference42212=0;}m_dvSelection;
+ struct{struct{struct{int gamut=1;}sdr;}policy;unsigned hdr10Reference42212=0;bool hdr10Reference44412{};}m_dvSelection;
  unsigned exactSdrDepth=0;
  unsigned SDRHDMIOutputFormat(bool = false) const {return exactSdrDepth;}
  uint64_t NativeSDRHDMIFormatGuard(unsigned) const {return 0;}
@@ -200,7 +200,7 @@ int main(){
    hdr.m_dvSelection.hdr10Reference42212=8;
    assert(hdr.StageTransportPreferences() && hdr.TransportLimitedColor()==false);
    if (device!=5) assert(native->pending.at("Broadcast RGB")==1);
-   hdr.m_dvSelection.hdr10Reference42212=0;
+   hdr.m_dvSelection.hdr10Reference42212=0;bool hdr10Reference44412{};
    hdr.m_sdrConversion=true; // SDR also uses the HDR conversion compositor.
    assert(hdr.StageTransportPreferences() && native->pending.at("color format")==1);
    hdr.m_sdrConversion=false;
@@ -273,11 +273,11 @@ int main(){
  // Packed and non-packed HDR10 reserve different carrier depths.
  exact.m_sdrConversion=false;
  exact.m_hdrConversion=true;
- for (unsigned carrier : {8,16}) {
+ for (unsigned carrier : {8,10,16}) {
   exact.m_dvSelection.hdr10Reference42212=carrier;
   assert(exact.StageCB1ConnectorPreferences(false) && exact.TransportLimitedColor()==false);
   assert(exactDrm->pending.at("color format")==uint64_t(carrier==8 ? 1 : 3));
-  assert(exactDrm->pending.at("max bpc")==uint64_t(carrier==8 ? 8 : 12));
+  assert(exactDrm->pending.at("max bpc")==uint64_t(carrier==8 ? 8 : carrier==10 ? 10 : 12));
   exactDrm->Commit(false);
  }
  // A DV circuit must own its transport even if an earlier converted frame was staged.

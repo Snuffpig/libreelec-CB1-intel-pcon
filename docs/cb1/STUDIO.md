@@ -1,6 +1,6 @@
 # CB1 Studio
 
-This guide follows the [R2.2.1 source integration](SOURCES.md).
+This guide follows the [R2.3.0 source integration](SOURCES.md).
 
 CB1 Studio is the browser interface for configuring picture processing in LibreELEC × CB1. Kodi owns playback, saved profiles and display output. The browser connects to the Kodi device on your network.
 
@@ -11,6 +11,8 @@ CB1 Studio is the browser interface for configuring picture processing in LibreE
 3. On a device on the same network, open the displayed address and enter the password. The Studio sign-in form asks for the password only.
 
 Studio starts disabled. **Change password** in the same Kodi settings group lets you reset access if you forget the password. It uses Kodi's authenticated web server. A changed server password also affects other clients using those credentials. Use **Sign out** to end a browser session or turn off **Activate CB1 Studio** in Kodi to disable Studio access. Existing saved profiles remain usable from Kodi.
+
+If Kodi shows **Web server unavailable** on R2.3.0, switch **Activate CB1 Studio** off and back on, confirm the prompt and set a password if asked. Open **Connection URL** again. Under **Settings → Services → Control**, both **Allow remote control via HTTP** and **Require authentication** must be on.
 
 ## Profiles and Live Edit
 
@@ -35,7 +37,7 @@ Select **Source to display** to see the mapping together with the adjustments. *
 
 Use **Speed** to tune how quickly compression follows a change in brightness. **Simulate peak** lets you explore the curve without changing the playing title. The CB1 Adaptative HDR preset is distinct from selecting a legacy circuit.
 
-Expand **Video Analyzer** to inspect the histogram, luminance history, waveform and chromaticity for the current selection. The analyzer can show the sampled picture peak while the graph shows the peak used for mapping. See the [measurement definitions](STUDIO-API.md).
+Expand **Video Analyzer** to inspect the histogram, luminance history, waveform and chromaticity for the current selection. Use **Freeze** to hold a sample for inspection, then **Live** to resume. The analyzer can show the sampled picture peak while the graph shows the peak used for mapping. See the [measurement definitions](STUDIO-API.md).
 
 ## Assign profiles
 

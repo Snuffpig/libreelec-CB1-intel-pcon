@@ -803,6 +803,14 @@ msgctxt "#41267"
 msgid "Neutralize dialogue normalization in supported DTS and DTS-HD passthrough streams."
 msgstr "Нейтралізаваць нармалізацыю дыялогаў у падтрымаваных патоках прамой перадачы DTS і DTS-HD."
 
+msgctxt "#41268"
+msgid "Disable dialogue normalization for Dolby Digital Plus Atmos (experimental)"
+msgstr "Адключыць нармалізацыю дыялогаў для Dolby Digital Plus Atmos (эксперыментальна)"
+
+msgctxt "#41269"
+msgid "Neutralize dialogue normalization for the Atmos presentation in supported Dolby Digital Plus passthrough streams."
+msgstr "Нейтралізаваць нармалізацыю дыялогаў для прадстаўлення Atmos у падтрымаваных патоках прамой перадачы Dolby Digital Plus."
+
 msgctxt "#41270"
 msgid "SDR output gamut"
 msgstr "Колеравая гама выхаду SDR"
@@ -1589,7 +1597,7 @@ msgstr "Пераўтварэнне насычанасці"
 
 msgctxt "#41705"
 msgid "Scanout container"
-msgstr "Кантэйнер разгорткі"
+msgstr "Фармат буфера GPU"
 
 msgctxt "#41706"
 msgid "Sent codec"
@@ -1795,6 +1803,130 @@ msgctxt "#41756"
 msgid "Grayscale"
 msgstr "Адценні шэрага"
 
+msgctxt "#41757"
+msgid "Requested"
+msgstr "Запытана"
+
+msgctxt "#41758"
+msgid "Active"
+msgstr "Актыўна"
+
+msgctxt "#41760"
+msgid "Auto · 10-bit preferred"
+msgstr "Аўта · перавага 10 біт"
+
+msgctxt "#41761"
+msgid "Useful bits"
+msgstr "Карысныя біты"
+
+msgctxt "#41762"
+msgid "Left eye"
+msgstr "Левае вока"
+
+msgctxt "#41763"
+msgid "Right eye"
+msgstr "Правае вока"
+
+msgctxt "#41764"
+msgid "Connection"
+msgstr "Злучэнне"
+
+msgctxt "#41765"
+msgid "Dolby Vision precision"
+msgstr "Dolby Vision · Дакладнасць"
+
+msgctxt "#41766"
+msgid "Dolby Vision P20 · Unsupported format"
+msgstr "Dolby Vision P20 · Фармат не падтрымліваецца"
+
+msgctxt "#41770"
+msgid "Video Analyzer"
+msgstr "Аналіз відэа"
+
+msgctxt "#41771"
+msgid "Overview"
+msgstr "Агляд"
+
+msgctxt "#41772"
+msgid "Histogram"
+msgstr "Гістаграма"
+
+msgctxt "#41773"
+msgid "Luminance"
+msgstr "Яркасць"
+
+msgctxt "#41774"
+msgid "Waveform"
+msgstr "Асцылаграма"
+
+msgctxt "#41775"
+msgid "Player Info"
+msgstr "Звесткі пра плэер"
+
+msgctxt "#41776"
+msgid "Chromaticity"
+msgstr "Колернасць"
+
+msgctxt "#41777"
+msgid "Peak"
+msgstr "Пік"
+
+msgctxt "#41778"
+msgid "Mean"
+msgstr "Сярэдняе"
+
+msgctxt "#41779"
+msgid "Frame peak"
+msgstr "Пік кадра"
+
+msgctxt "#41780"
+msgid "Luma"
+msgstr "Лума"
+
+msgctxt "#41781"
+msgid "Input only"
+msgstr "Толькі ўваход"
+
+msgctxt "#41782"
+msgid "Waiting for signal measurements"
+msgstr "Чаканне вымярэнняў"
+
+msgctxt "#41783"
+msgid "Highlight clipping"
+msgstr "Перасветы"
+
+msgctxt "#41784"
+msgid "Shadow clipping"
+msgstr "Страта ценяў"
+
+msgctxt "#41785"
+msgid "Live"
+msgstr "Ужывую"
+
+msgctxt "#41786"
+msgid "Freeze"
+msgstr "Замацаваць"
+
+msgctxt "#41787"
+msgid "RGB Overlay"
+msgstr "Накладанне RGB"
+
+msgctxt "#41788"
+msgid "RGB Parade"
+msgstr "Парад RGB"
+
+msgctxt "#41789"
+msgid "Now"
+msgstr "Цяпер"
+
+msgctxt "#41790"
+msgid "Analysis unavailable"
+msgstr "Аналіз недаступны"
+
+msgctxt "#41791"
+msgid "No matching measurement"
+msgstr "Няма адпаведнага замеру"
+
 msgctxt "#42656"
 msgid "SDR Native"
 msgstr "SDR Натыўны"
@@ -1812,8 +1944,8 @@ msgid "GPU load"
 msgstr "Нагрузка на GPU"
 
 msgctxt "#43852"
-msgid "Video output formats"
-msgstr "Фарматы вываду відэа"
+msgid "HDMI formats by circuit"
+msgstr "Фарматы HDMI па схемах апрацоўкі"
 
 msgctxt "#43857"
 msgid "Dolby Vision Master Reference format"
@@ -1826,3 +1958,31 @@ msgstr "Вывад меню Kodi"
 msgctxt "#43921"
 msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
 msgstr "Dolby Vision LLDV 4:2:2 12 біт (эксперыментальна)"
+
+msgctxt "#43877"
+msgid "TV profile"
+msgstr "Профіль ТБ"
+
+msgctxt "#43880"
+msgid "Peak luminance (nits)"
+msgstr "Пікавая яркасць (nits)"
+
+msgctxt "#43881"
+msgid "Black level (nits)"
+msgstr "Узровень чорнага (nits)"
+
+msgctxt "#43882"
+msgid "Target gamut"
+msgstr "Колеравая гама ТБ"
+
+msgctxt "#43883"
+msgid "Not configured"
+msgstr "Не зададзена"
+
+msgctxt "#43884"
+msgid "Edit TV profile"
+msgstr "Наладзіць профіль ТБ"
+
+msgctxt "#43923"
+msgid "Display EDID"
+msgstr "Dolby Vision EDID"

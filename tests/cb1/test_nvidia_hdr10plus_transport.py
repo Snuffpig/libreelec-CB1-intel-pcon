@@ -26,13 +26,16 @@ class NvidiaHdr10PlusTransport(unittest.TestCase):
 typedef struct {struct {int type;}vrr;struct {int possibleUsage;}viewPort;} NVHwModeTimingsEvo;
 typedef struct {int unused;} NVDispHeadInfoFrameStateEvoRec;
 typedef struct {unsigned bpc;} NVDpyAttributeColor;
-typedef struct {int unused;} NVFlipEvoHwState;
+#define NVKMS_INFOFRAME_EOTF_ST2084 2
+#define NVKMS_CONNECTOR_TYPE_HDMI 1
+#define nvDpyUsesDPLib(dpy) 0
+typedef struct {struct {int eotf;} hdrInfoFrame;} NVFlipEvoHwState;
 struct Dev;
 typedef struct {struct Dev*pDevEvo;struct {unsigned activeRmId;struct NvKmsCb1HdrLedger cb1HdrLedger;}headState[1];} NVDispEvoRec;
 typedef struct Dev {unsigned numApiHeads;NVDispEvoRec*pDispEvo[1];struct {int supportsGenericSharedInfoFrames;}caps;} NVDevEvoRec;
-typedef struct {int hdmi;} NVDpyEvoRec;
+typedef struct {int hdmi;struct {int type;} *pConnectorEvo;} NVDpyEvoRec;
 typedef struct {int changed,dpyIdList;unsigned hwHeadsMask;struct {NVDpyAttributeColor color;}attributes;
- NVDispHeadInfoFrameStateEvoRec infoFrame;struct NvKmsCb1Hdr cb1Hdr;int cb1Primary;unsigned cb1Slot;NvBool nativeLldv;} NVProposedModeSetStateOneApiHead;
+ NVDispHeadInfoFrameStateEvoRec infoFrame;struct NvKmsCb1Hdr cb1Hdr;int cb1Primary;unsigned cb1Slot;NvBool nativeLldv,cb1AutoPqHdmi;} NVProposedModeSetStateOneApiHead;
 typedef struct {NVProposedModeSetStateOneApiHead apiHead[1];struct {NVHwModeTimingsEvo timings;void*pConnectorEvo;}head[1];} NVProposedModeSetHwStateOneDisp;
 typedef struct {struct {NVFlipEvoHwState flip;}head[1];} NVProposedModeSetHwStateOneSubDev;
 struct NvKmsSetModeOneDispReply {struct {int status;}head[1];};
@@ -45,7 +48,7 @@ struct NvKmsSetModeOneDispReply {struct {int status;}head[1];};
 #define NV_KMS_DPY_ATTRIBUTE_CURRENT_COLOR_BPC_12 12
 /* The packet/depth contract is tested separately; isolate native slot handoff. */
 #define nvCb1HdrValidate(d,c,t,i,f,h,p,s) (*(s)=0,NV_TRUE)
-static NVDpyEvoRec testDpy={1};
+static NVDpyEvoRec testDpy={.hdmi=1};
 #define nvGetOneArbitraryDpyEvo(list,disp) ((void)(list),(void)(disp),&testDpy)
 #define nvPopCount32(x) ((x)&1)
 #define nvCountDpyIdsInDpyIdList(x) ((x)?1:0)
@@ -356,6 +359,8 @@ int main(void){
  assert(!nvCb1HdrSetMode(&dev,&p)&&calls==2&&!writes);
  calls=0;p.hdr[0][0].enabled=0;p.u.mode.request.disp[0].head[0].colorBpc=12;
  assert(!nvCb1HdrSetMode(&dev,&p)&&calls==1&&!writes);
+ calls=0;p.hdr[0][0].deepColor=5;maxDepth=10;
+ assert(!nvCb1HdrSetMode(&dev,&p)&&calls==1&&!writes&&p.u.mode.request.disp[0].head[0].colorBpc==12);
  calls=0;p.hdr[0][0].deepColor=1;maxDepth=12;
  assert(nvCb1HdrSetMode(&dev,&p)&&calls==1&&writes==1);
 }
@@ -536,6 +541,16 @@ int main(void){
  c.deepColor=0;assert(nvCb1HdrValidate(&d,&color,&timing,&info,&flip,&c,0,&slot));
  assert(nvCb1HdrValidate(NULL,NULL,NULL,NULL,NULL,&c,0,&slot)&&slot==0);
  flip.hdrInfoFrame.enabled=1;flip.hdrInfoFrame.eotf=2;
+ c.deepColor=5;color.bpc=12;color.format=NV_KMS_DPY_ATTRIBUTE_CURRENT_COLOR_FORMAT_YCbCr444;
+ color.range=NV_KMS_DPY_ATTRIBUTE_COLOR_RANGE_LIMITED;
+ d.parsedEdid.info.hdmiLlcInfo.dc_y444=1;
+ d.parsedEdid.info.hdmiLlcInfo.dc_30_bit=1;
+ assert(!nvCb1HdrValidate(&d,&color,&timing,&info,&flip,&c,0,&slot));
+ d.parsedEdid.info.hdmiLlcInfo.dc_36_bit=1;
+ assert(nvCb1HdrValidate(&d,&color,&timing,&info,&flip,&c,0,&slot));
+ color.bpc=10;assert(!nvCb1HdrValidate(&d,&color,&timing,&info,&flip,&c,0,&slot));color.bpc=12;
+ color.format=NV_KMS_DPY_ATTRIBUTE_CURRENT_COLOR_FORMAT_YCbCr422;
+ assert(!nvCb1HdrValidate(&d,&color,&timing,&info,&flip,&c,0,&slot));
  c.deepColor=2;color.bpc=12;color.format=NV_KMS_DPY_ATTRIBUTE_CURRENT_COLOR_FORMAT_YCbCr422;
  assert(nvCb1HdrValidate(&d,&color,&timing,&info,&flip,&c,0,&slot));
  color.bpc=10;assert(!nvCb1HdrValidate(&d,&color,&timing,&info,&flip,&c,0,&slot));color.bpc=12;

@@ -803,6 +803,14 @@ msgctxt "#41267"
 msgid "Neutralize dialogue normalization in supported DTS and DTS-HD passthrough streams."
 msgstr "Netralkan normalisasi dialog dalam aliran passthrough DTS dan DTS-HD yang didukung."
 
+msgctxt "#41268"
+msgid "Disable dialogue normalization for Dolby Digital Plus Atmos (experimental)"
+msgstr "Nonaktifkan normalisasi dialog untuk Dolby Digital Plus Atmos (eksperimental)"
+
+msgctxt "#41269"
+msgid "Neutralize dialogue normalization for the Atmos presentation in supported Dolby Digital Plus passthrough streams."
+msgstr "Netralkan normalisasi dialog untuk presentasi Atmos dalam aliran passthrough Dolby Digital Plus yang didukung."
+
 msgctxt "#41270"
 msgid "SDR output gamut"
 msgstr "Gamut keluaran SDR"
@@ -1589,7 +1597,7 @@ msgstr "Pemetaan saturasi"
 
 msgctxt "#41705"
 msgid "Scanout container"
-msgstr "Kontainer pemindaian keluar"
+msgstr "Format buffer GPU"
 
 msgctxt "#41706"
 msgid "Sent codec"
@@ -1795,6 +1803,130 @@ msgctxt "#41756"
 msgid "Grayscale"
 msgstr "Skala abu-abu"
 
+msgctxt "#41757"
+msgid "Requested"
+msgstr "Diminta"
+
+msgctxt "#41758"
+msgid "Active"
+msgstr "Aktif"
+
+msgctxt "#41760"
+msgid "Auto · 10-bit preferred"
+msgstr "Otomatis · utamakan 10 bit"
+
+msgctxt "#41761"
+msgid "Useful bits"
+msgstr "Bit efektif"
+
+msgctxt "#41762"
+msgid "Left eye"
+msgstr "Mata kiri"
+
+msgctxt "#41763"
+msgid "Right eye"
+msgstr "Mata kanan"
+
+msgctxt "#41764"
+msgid "Connection"
+msgstr "Koneksi"
+
+msgctxt "#41765"
+msgid "Dolby Vision precision"
+msgstr "Dolby Vision · Presisi"
+
+msgctxt "#41766"
+msgid "Dolby Vision P20 · Unsupported format"
+msgstr "Dolby Vision P20 · Format tidak didukung"
+
+msgctxt "#41770"
+msgid "Video Analyzer"
+msgstr "Analisis video"
+
+msgctxt "#41771"
+msgid "Overview"
+msgstr "Ringkasan"
+
+msgctxt "#41772"
+msgid "Histogram"
+msgstr "Histogram"
+
+msgctxt "#41773"
+msgid "Luminance"
+msgstr "Luminans"
+
+msgctxt "#41774"
+msgid "Waveform"
+msgstr "Bentuk gelombang"
+
+msgctxt "#41775"
+msgid "Player Info"
+msgstr "Info pemutar"
+
+msgctxt "#41776"
+msgid "Chromaticity"
+msgstr "Kromatisitas"
+
+msgctxt "#41777"
+msgid "Peak"
+msgstr "Puncak"
+
+msgctxt "#41778"
+msgid "Mean"
+msgstr "Rerata"
+
+msgctxt "#41779"
+msgid "Frame peak"
+msgstr "Puncak bingkai"
+
+msgctxt "#41780"
+msgid "Luma"
+msgstr "Luma"
+
+msgctxt "#41781"
+msgid "Input only"
+msgstr "Hanya masukan"
+
+msgctxt "#41782"
+msgid "Waiting for signal measurements"
+msgstr "Menunggu pengukuran"
+
+msgctxt "#41783"
+msgid "Highlight clipping"
+msgstr "Sorotan terpotong"
+
+msgctxt "#41784"
+msgid "Shadow clipping"
+msgstr "Bayangan terpotong"
+
+msgctxt "#41785"
+msgid "Live"
+msgstr "Langsung"
+
+msgctxt "#41786"
+msgid "Freeze"
+msgstr "Bekukan"
+
+msgctxt "#41787"
+msgid "RGB Overlay"
+msgstr "Hamparan RGB"
+
+msgctxt "#41788"
+msgid "RGB Parade"
+msgstr "Parade RGB"
+
+msgctxt "#41789"
+msgid "Now"
+msgstr "Kini"
+
+msgctxt "#41790"
+msgid "Analysis unavailable"
+msgstr "Analisis tidak tersedia"
+
+msgctxt "#41791"
+msgid "No matching measurement"
+msgstr "Tidak ada pengukuran yang cocok"
+
 msgctxt "#42656"
 msgid "SDR Native"
 msgstr "SDR Asli"
@@ -1812,8 +1944,8 @@ msgid "GPU load"
 msgstr "Beban GPU"
 
 msgctxt "#43852"
-msgid "Video output formats"
-msgstr "Format keluaran video"
+msgid "HDMI formats by circuit"
+msgstr "Format HDMI per jalur pemrosesan"
 
 msgctxt "#43857"
 msgid "Dolby Vision Master Reference format"
@@ -1826,3 +1958,31 @@ msgstr "Keluaran menu Kodi"
 msgctxt "#43921"
 msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
 msgstr "Dolby Vision LLDV 4:2:2 12 bit (eksperimental)"
+
+msgctxt "#43877"
+msgid "TV profile"
+msgstr "Profil TV"
+
+msgctxt "#43880"
+msgid "Peak luminance (nits)"
+msgstr "Luminans puncak (nits)"
+
+msgctxt "#43881"
+msgid "Black level (nits)"
+msgstr "Tingkat hitam (nits)"
+
+msgctxt "#43882"
+msgid "Target gamut"
+msgstr "Gamut warna TV"
+
+msgctxt "#43883"
+msgid "Not configured"
+msgstr "Belum diatur"
+
+msgctxt "#43884"
+msgid "Edit TV profile"
+msgstr "Konfigurasikan profil TV"
+
+msgctxt "#43923"
+msgid "Display EDID"
+msgstr "EDID Dolby Vision"

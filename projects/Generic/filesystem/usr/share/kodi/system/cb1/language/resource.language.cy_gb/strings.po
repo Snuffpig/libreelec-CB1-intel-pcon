@@ -803,6 +803,14 @@ msgctxt "#41267"
 msgid "Neutralize dialogue normalization in supported DTS and DTS-HD passthrough streams."
 msgstr "Niwtraleiddiwch normaleiddio deialog mewn ffrydiau pasio drwodd DTS a DTS-HD a gefnogir."
 
+msgctxt "#41268"
+msgid "Disable dialogue normalization for Dolby Digital Plus Atmos (experimental)"
+msgstr "Analluogi normaleiddio deialog ar gyfer Dolby Digital Plus Atmos (arbrofol)"
+
+msgctxt "#41269"
+msgid "Neutralize dialogue normalization for the Atmos presentation in supported Dolby Digital Plus passthrough streams."
+msgstr "Niwtraleiddiwch normaleiddio deialog ar gyfer cyflwyniad Atmos mewn ffrydiau pasio drwodd Dolby Digital Plus a gefnogir."
+
 msgctxt "#41270"
 msgid "SDR output gamut"
 msgstr "Gamut lliw allbwn SDR"
@@ -1589,7 +1597,7 @@ msgstr "Mapio dirlawnder"
 
 msgctxt "#41705"
 msgid "Scanout container"
-msgstr "Cynhwysydd allbwn sgrin"
+msgstr "Fformat byffer y GPU"
 
 msgctxt "#41706"
 msgid "Sent codec"
@@ -1795,6 +1803,130 @@ msgctxt "#41756"
 msgid "Grayscale"
 msgstr "Graddlwyd"
 
+msgctxt "#41757"
+msgid "Requested"
+msgstr "Gofynnwyd"
+
+msgctxt "#41758"
+msgid "Active"
+msgstr "Ar waith"
+
+msgctxt "#41760"
+msgid "Auto · 10-bit preferred"
+msgstr "Awto · ffafrio 10 did"
+
+msgctxt "#41761"
+msgid "Useful bits"
+msgstr "Didau defnyddiol"
+
+msgctxt "#41762"
+msgid "Left eye"
+msgstr "Llygad chwith"
+
+msgctxt "#41763"
+msgid "Right eye"
+msgstr "Llygad dde"
+
+msgctxt "#41764"
+msgid "Connection"
+msgstr "Cysylltiad"
+
+msgctxt "#41765"
+msgid "Dolby Vision precision"
+msgstr "Dolby Vision · Manylder"
+
+msgctxt "#41766"
+msgid "Dolby Vision P20 · Unsupported format"
+msgstr "Dolby Vision P20 · Fformat heb ei gefnogi"
+
+msgctxt "#41770"
+msgid "Video Analyzer"
+msgstr "Dadansoddi fideo"
+
+msgctxt "#41771"
+msgid "Overview"
+msgstr "Trosolwg"
+
+msgctxt "#41772"
+msgid "Histogram"
+msgstr "Histogram"
+
+msgctxt "#41773"
+msgid "Luminance"
+msgstr "Goleuder"
+
+msgctxt "#41774"
+msgid "Waveform"
+msgstr "Tonffurf"
+
+msgctxt "#41775"
+msgid "Player Info"
+msgstr "Manylion chwaraewr"
+
+msgctxt "#41776"
+msgid "Chromaticity"
+msgstr "Cromatigrwydd"
+
+msgctxt "#41777"
+msgid "Peak"
+msgstr "Brig"
+
+msgctxt "#41778"
+msgid "Mean"
+msgstr "Cyfartaledd"
+
+msgctxt "#41779"
+msgid "Frame peak"
+msgstr "Brig y ffrâm"
+
+msgctxt "#41780"
+msgid "Luma"
+msgstr "Lwma"
+
+msgctxt "#41781"
+msgid "Input only"
+msgstr "Mewnbwn yn unig"
+
+msgctxt "#41782"
+msgid "Waiting for signal measurements"
+msgstr "Yn aros am fesuriadau"
+
+msgctxt "#41783"
+msgid "Highlight clipping"
+msgstr "Clipio golau"
+
+msgctxt "#41784"
+msgid "Shadow clipping"
+msgstr "Clipio cysgodion"
+
+msgctxt "#41785"
+msgid "Live"
+msgstr "Byw"
+
+msgctxt "#41786"
+msgid "Freeze"
+msgstr "Rhewi"
+
+msgctxt "#41787"
+msgid "RGB Overlay"
+msgstr "Troshaen RGB"
+
+msgctxt "#41788"
+msgid "RGB Parade"
+msgstr "Gorymdaith RGB"
+
+msgctxt "#41789"
+msgid "Now"
+msgstr "Nawr"
+
+msgctxt "#41790"
+msgid "Analysis unavailable"
+msgstr "Dim dadansoddiad ar gael"
+
+msgctxt "#41791"
+msgid "No matching measurement"
+msgstr "Dim mesuriad cyfatebol"
+
 msgctxt "#42656"
 msgid "SDR Native"
 msgstr "SDR Brodorol"
@@ -1812,8 +1944,8 @@ msgid "GPU load"
 msgstr "Llwyth y GPU"
 
 msgctxt "#43852"
-msgid "Video output formats"
-msgstr "Fformatau allbwn fideo"
+msgid "HDMI formats by circuit"
+msgstr "Fformatau HDMI fesul cylched"
 
 msgctxt "#43857"
 msgid "Dolby Vision Master Reference format"
@@ -1826,3 +1958,31 @@ msgstr "Allbwn dewislen Kodi"
 msgctxt "#43921"
 msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
 msgstr "Dolby Vision LLDV 4:2:2 12 did (arbrofol)"
+
+msgctxt "#43877"
+msgid "TV profile"
+msgstr "Proffil TV"
+
+msgctxt "#43880"
+msgid "Peak luminance (nits)"
+msgstr "Goleuder brig (nits)"
+
+msgctxt "#43881"
+msgid "Black level (nits)"
+msgstr "Lefel du (nits)"
+
+msgctxt "#43882"
+msgid "Target gamut"
+msgstr "Gamut lliw TV"
+
+msgctxt "#43883"
+msgid "Not configured"
+msgstr "Heb ei osod"
+
+msgctxt "#43884"
+msgid "Edit TV profile"
+msgstr "Ffurfweddu proffil TV"
+
+msgctxt "#43923"
+msgid "Display EDID"
+msgstr "Dolby Vision EDID"

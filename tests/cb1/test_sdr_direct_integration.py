@@ -6,7 +6,7 @@ import unittest
 import os
 import shlex
 import re
-from test_native_video_source import TREE, body
+from test_native_video_source import TREE, body, build_geometry
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -47,7 +47,7 @@ class SDRDirectIntegration(unittest.TestCase):
         # The Generic fixture exercises CB1 source ownership without native RPU export.
         native_export = decoded.find('  pVideoPicture->doviRpu.reset();')
         if native_export != -1:
-            metadata_owner = decoded.index('  if (pVideoPicture->hdrType == StreamHdrType::HDR_TYPE_DOLBYVISION)\n  {', native_export)
+            metadata_owner = decoded.index('  if (p20 || pVideoPicture->hdrType == StreamHdrType::HDR_TYPE_DOLBYVISION)\n  {', native_export)
             decoded = decoded[:native_export] + decoded[metadata_owner:]
         start = producer.index('  layer.lease=buffer.doviSourcePicture;')
         layer_copy = '''
@@ -97,16 +97,10 @@ class SDRDirectIntegration(unittest.TestCase):
                 *flags,'-c',str(ROOT/'CB1/src/cb1_hdr10plus_dovi.c'),'-o',str(root/'describe.o')],env=env,capture_output=True,text=True)
             self.assertEqual(built.returncode,0,built.stderr)
             engine = Path(os.environ.get('CB1_TEST_ENGINE', str(ROOT/'CB1'))) / 'src'
-            geometry_signature = 'bool dvbridge_geometry_source(struct dvbridge_geometry geometry,float crop[4])'
-            (root/'geometry.c').write_text('#include "dvbridge_core.h"\n#include <math.h>\n#include <string.h>\n' +
-                geometry_signature + body((engine/'dvbridge_core.c').read_text(), geometry_signature))
-            geometry = subprocess.run(['cc','-std=gnu11','-I'+str(engine),*flags,
-                '-c',str(root/'geometry.c'),'-o',str(root/'geometry.o')],env=env,capture_output=True,text=True)
-            self.assertEqual(geometry.returncode,0,geometry.stderr)
             build = subprocess.run(['c++','-std=c++20','-DFMT_HEADER_ONLY','-ffunction-sections','-fdata-sections','-Wl,--gc-sections','-I'+str(root),'-I'+str(Path(os.environ.get('CB1_TEST_ENGINE',str(ROOT/'CB1')))/'src'),'-I'+str(ROOT/'CB1/src'),'-I'+str(ROOT/'CB1/tests'),'-I'+str(TREE/'xbmc'),
                 str(root/'check.cpp'),str(TREE/'xbmc/utils/Crc32.cpp'),str(TREE/'xbmc/cores/VideoSourceSideData.cpp'),
                 str(TREE/'xbmc/utils/Base64.cpp'),str(TREE/'xbmc/utils/Variant.cpp'),str(TREE/'xbmc/utils/JSONVariantWriter.cpp'),
-                str(root/'describe.o'),str(root/'geometry.o'),str(ROOT/'CB1/src/dvbridge_policy.c'),*flags,'-o',str(root/'check')],env=env,capture_output=True,text=True)
+                str(root/'describe.o'),build_geometry(root, engine),str(ROOT/'CB1/src/dvbridge_policy.c'),*flags,'-o',str(root/'check')],env=env,capture_output=True,text=True)
             self.assertEqual(build.returncode,0,build.stderr)
             run = subprocess.run([str(root/'check')],env=env,capture_output=True,text=True)
             self.assertEqual(run.returncode,0,run.stdout+run.stderr)
@@ -150,6 +144,7 @@ struct Renderer {
  enum class FrameStatus {Ready,Failed};
  struct Context {bool fenceOK=true;unsigned fences=0;bool FenceLastUse(){++fences;return fenceOK;}}context,*m_context=&context;
  int token=1,*m_renderer=&token,m_scanout=1;unsigned m_outputBits=8;
+ unsigned m_hdr10PackedBits=12;
  bool m_hdr10Limited=false,m_hdr10Packed=false,m_directUsable=true,m_asyncEligible=true,m_direct=false,m_prepared=false,m_pending=false;
  Identity m_pendingIdentity;
  int m_auditPreparedSerial=0,m_auditSerial=0;

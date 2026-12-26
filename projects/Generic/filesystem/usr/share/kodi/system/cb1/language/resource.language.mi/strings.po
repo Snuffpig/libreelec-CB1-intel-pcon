@@ -803,6 +803,14 @@ msgctxt "#41267"
 msgid "Neutralize dialogue normalization in supported DTS and DTS-HD passthrough streams."
 msgstr "Whakakorehia te whakarite taumata kōrero i ngā roma DTS me DTS-HD e tautokona ana mō te tuku tika."
 
+msgctxt "#41268"
+msgid "Disable dialogue normalization for Dolby Digital Plus Atmos (experimental)"
+msgstr "Monokia te whakarite taumata kōrero mō Dolby Digital Plus Atmos (whakamātau)"
+
+msgctxt "#41269"
+msgid "Neutralize dialogue normalization for the Atmos presentation in supported Dolby Digital Plus passthrough streams."
+msgstr "Whakakorehia te whakarite taumata kōrero mō te whakaaturanga Atmos i ngā roma tuku tika Dolby Digital Plus e tautokona ana."
+
 msgctxt "#41270"
 msgid "SDR output gamut"
 msgstr "Awhe tae putanga SDR"
@@ -1589,7 +1597,7 @@ msgstr "Mahere kukū tae"
 
 msgctxt "#41705"
 msgid "Scanout container"
-msgstr "Ipu tuku mata"
+msgstr "Hōputu pūreirei GPU"
 
 msgctxt "#41706"
 msgid "Sent codec"
@@ -1795,6 +1803,130 @@ msgctxt "#41756"
 msgid "Grayscale"
 msgstr "Tauine hina"
 
+msgctxt "#41757"
+msgid "Requested"
+msgstr "I tonoa"
+
+msgctxt "#41758"
+msgid "Active"
+msgstr "Hohe"
+
+msgctxt "#41760"
+msgid "Auto · 10-bit preferred"
+msgstr "Aunoa · 10 moka te manako"
+
+msgctxt "#41761"
+msgid "Useful bits"
+msgstr "Moka whaihua"
+
+msgctxt "#41762"
+msgid "Left eye"
+msgstr "Karu mauī"
+
+msgctxt "#41763"
+msgid "Right eye"
+msgstr "Karu matau"
+
+msgctxt "#41764"
+msgid "Connection"
+msgstr "Hononga"
+
+msgctxt "#41765"
+msgid "Dolby Vision precision"
+msgstr "Dolby Vision · Tōtika"
+
+msgctxt "#41766"
+msgid "Dolby Vision P20 · Unsupported format"
+msgstr "Dolby Vision P20 · Kāore tēnei hōputu e tautokona"
+
+msgctxt "#41770"
+msgid "Video Analyzer"
+msgstr "Tātari ataata"
+
+msgctxt "#41771"
+msgid "Overview"
+msgstr "Tirohanga"
+
+msgctxt "#41772"
+msgid "Histogram"
+msgstr "Tūtohi auau"
+
+msgctxt "#41773"
+msgid "Luminance"
+msgstr "Tīahoaho"
+
+msgctxt "#41774"
+msgid "Waveform"
+msgstr "Puka ngaru"
+
+msgctxt "#41775"
+msgid "Player Info"
+msgstr "Mōhiohio whakatangi"
+
+msgctxt "#41776"
+msgid "Chromaticity"
+msgstr "Tae"
+
+msgctxt "#41777"
+msgid "Peak"
+msgstr "Tihi"
+
+msgctxt "#41778"
+msgid "Mean"
+msgstr "Toharite"
+
+msgctxt "#41779"
+msgid "Frame peak"
+msgstr "Tihi tāpare"
+
+msgctxt "#41780"
+msgid "Luma"
+msgstr "Tīaho"
+
+msgctxt "#41781"
+msgid "Input only"
+msgstr "Tāuru anake"
+
+msgctxt "#41782"
+msgid "Waiting for signal measurements"
+msgstr "E tatari ana ki ngā inenga"
+
+msgctxt "#41783"
+msgid "Highlight clipping"
+msgstr "Motunga mārama"
+
+msgctxt "#41784"
+msgid "Shadow clipping"
+msgstr "Motunga ātārangi"
+
+msgctxt "#41785"
+msgid "Live"
+msgstr "Ora"
+
+msgctxt "#41786"
+msgid "Freeze"
+msgstr "Whakatio"
+
+msgctxt "#41787"
+msgid "RGB Overlay"
+msgstr "Paparanga RGB"
+
+msgctxt "#41788"
+msgid "RGB Parade"
+msgstr "Rārangi RGB"
+
+msgctxt "#41789"
+msgid "Now"
+msgstr "Ināianei"
+
+msgctxt "#41790"
+msgid "Analysis unavailable"
+msgstr "Kāore he tātaritanga"
+
+msgctxt "#41791"
+msgid "No matching measurement"
+msgstr "Kāore he inenga ōrite"
+
 msgctxt "#42656"
 msgid "SDR Native"
 msgstr "SDR Taketake"
@@ -1812,8 +1944,8 @@ msgid "GPU load"
 msgstr "Utanga GPU"
 
 msgctxt "#43852"
-msgid "Video output formats"
-msgstr "Ngā hōputu putanga ataata"
+msgid "HDMI formats by circuit"
+msgstr "Ngā hōputu HDMI mō ia ara tukatuka"
 
 msgctxt "#43857"
 msgid "Dolby Vision Master Reference format"
@@ -1826,3 +1958,31 @@ msgstr "Putanga tahua Kodi"
 msgctxt "#43921"
 msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
 msgstr "Dolby Vision LLDV 4:2:2 12 moka (whakamātautau)"
+
+msgctxt "#43877"
+msgid "TV profile"
+msgstr "Kōtaha TV"
+
+msgctxt "#43880"
+msgid "Peak luminance (nits)"
+msgstr "Tīahoaho tihi (nits)"
+
+msgctxt "#43881"
+msgid "Black level (nits)"
+msgstr "Taumata pango (nits)"
+
+msgctxt "#43882"
+msgid "Target gamut"
+msgstr "Awhe tae TV"
+
+msgctxt "#43883"
+msgid "Not configured"
+msgstr "Kāore i tautuhia"
+
+msgctxt "#43884"
+msgid "Edit TV profile"
+msgstr "Tautuhi kōtaha TV"
+
+msgctxt "#43923"
+msgid "Display EDID"
+msgstr "Dolby Vision EDID"

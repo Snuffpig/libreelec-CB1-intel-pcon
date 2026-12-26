@@ -10,6 +10,7 @@
 #include "utils/DVBridgeLldv.h"
 #include "windowing/gbm/SDROutputGamut.h"
 using KODI::WINDOWING::GBM::SDRHDMIColorFormatName;
+using KODI::WINDOWING::GBM::SDR_LIMITED_RGB8;
 using KODI::WINDOWING::GBM::SDRHDMIExactDepth;
 constexpr uint32_t DRM_FORMAT_XRGB8888=1, DRM_FORMAT_ARGB8888=2;
 constexpr uint32_t DRM_FORMAT_XRGB2101010=3, DRM_FORMAT_ARGB2101010=4;
@@ -130,6 +131,8 @@ struct CDRMAtomic:DRM {
   void DiscardPendingColorRequest(){++discardedColorRequests;range=false;}
   bool HasColorRangeTransition()const{return range;}
   bool LastCommitFellBack()const{return false;}
+  bool busy=false;
+  bool LastPageBusy()const{return busy;}
   bool LastPageAccepted()const{return lastAccepted;}
   void FlipPage(gbm_bo* bo,bool rendered,bool,bool async)override {
     ++calls;lastAsync=async;lastAccepted=accept;range=false;
@@ -147,6 +150,7 @@ struct CDVBridgeState {
 struct Manager {int dirty=0;Manager& GetWindowManager(){return *this;}void MarkDirty(){++dirty;}};
 struct CServiceBroker {static Manager* GetGUI(){static Manager value;return &value;}};
 struct Bridge{void Disable(){assert(false);}};
+namespace KODI::UTILS {enum class Eotf {PQ, SDR};}
 struct Window {
   std::mutex m_lldvEdidMutex;
   std::array<unsigned,10> m_lldvRejectedTimings{};
@@ -165,7 +169,15 @@ struct Window {
   std::optional<uint64_t> m_queuedColorspace,m_queuedHdrMetadata;
   bool hdrStageOK=true;
   bool StageNativeHDR10(){return hdrStageOK;}
-  void CompleteNativeHDR10(bool accepted){
+  bool m_waitForNativeHDR10Frame=false, m_videoFrameRendered=false;
+  bool m_nativeSourceStaged=false;
+  double m_nativeSourcePts=0;
+  std::shared_ptr<int> m_videoSourceSideData;
+  void StageVideoSource(bool rendered,std::shared_ptr<int> source,double pts) @STAGE_SOURCE@
+  bool pq=true;
+  KODI::UTILS::Eotf GetEotf()const{return pq ? KODI::UTILS::Eotf::PQ : KODI::UTILS::Eotf::SDR;}
+  void CompleteNativeHDR10(bool accepted,bool retryable){
+    m_waitForNativeHDR10Frame=retryable;
     assert(accepted==(hdrStageOK && static_cast<CDRMAtomic&>(*m_DRM).LastPageAccepted()));
   }
   bool StageNativeSDRSignal(bool rendered, bool& wideTransition) {
@@ -217,6 +229,37 @@ int main(){
     assert(accepted!=displayed&&drm->stagedBlob==0&&drm->stagedColorspace==7&&!drm->lastAsync);
     displayed=nullptr;
   }
+  {
+    Window gui;auto drm=std::dynamic_pointer_cast<CDRMAtomic>(gui.m_DRM);
+    gui.FlipPage(true,false,false);
+    auto* previous=displayed;
+    gui.hdrStageOK=gui.pq=false;
+    assert(!gui.FlipPage(true,false,true,{}));
+    assert(gui.m_waitForNativeHDR10Frame && previous==displayed);
+    gui.hdrStageOK=gui.pq=true;
+    const auto calls=drm->calls;
+    gui.FlipPage(true,false,false);
+    assert(drm->calls==calls && previous==displayed && previous->locked);
+    gui.FlipPage(false,false,false);
+    assert(drm->calls==calls);
+    gui.StageVideoSource(false,nullptr,0);
+    assert(!gui.FlipPage(true,false,false,{}) && drm->calls==calls);
+    gui.StageVideoSource(true,nullptr,0); // Video without optional side data.
+    drm->range=true;drm->accept=false;drm->busy=true;
+    assert(!gui.FlipPage(true,false,true,{}));
+    assert(gui.m_waitForNativeHDR10Frame && previous==displayed && previous->locked);
+    drm->accept=true;drm->busy=false;drm->range=true;
+    assert(!gui.FlipPage(true,false,false,{}));
+    assert(drm->calls==calls+1 && previous==displayed);
+    gui.StageVideoSource(true,nullptr,0);
+    assert(gui.m_GBM->LockTransactionalBuffer());
+    assert(!gui.FlipPage(true,false,false,{}));
+    gui.m_GBM->CompleteTransactionalBuffer(false);
+    assert(!gui.FlipPage(true,false,false,{}) && drm->calls==calls+1);
+    gui.StageVideoSource(true,nullptr,0);
+    assert(gui.FlipPage(true,false,false,{}) && previous!=displayed);
+    displayed=nullptr;
+  }
   Window window;auto drm=std::dynamic_pointer_cast<CDRMAtomic>(window.m_DRM);
   window.FlipPage(true,false,true);auto* original=displayed;
   assert(original&&original->locked&&drm->lastAsync);
@@ -256,6 +299,17 @@ int main(){
   window.FlipPage(true,false,true);
   assert(displayed!=previousWide && !window.m_nativeSDRSubmitted);
   auto* previousNative=displayed;
+  window.m_nativeSDRFormat=SDR_LIMITED_RGB8;
+  drm->range=true;drm->accept=false;drm->busy=true;
+  assert(!window.FlipPage(true,false,true,{}) && displayed==previousNative && previousNative->locked);
+  assert(!window.m_sdrHDMIRejected && !window.m_nativeSDRRetryAuto);
+  window.StageVideoSource(true,nullptr,0);
+  drm->range=true;drm->accept=true;drm->busy=false;
+  assert(window.FlipPage(true,false,true,{}) && window.m_nativeSDRFormatSubmitted==SDR_LIMITED_RGB8);
+  window.m_nativeSDRFormat=0;
+  drm->range=true;
+  assert(window.FlipPage(true,false,true,{}) && !window.m_nativeSDRFormatSubmitted);
+  previousNative=displayed;
   window.m_nativeSDRFormat=10;
   window.m_nativeSDRColorFormatBefore=3;
   drm->range=true;drm->accept=false;

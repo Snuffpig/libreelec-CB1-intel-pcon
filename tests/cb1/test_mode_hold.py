@@ -361,12 +361,12 @@ struct Port {int changes=0;void VideoParamsChange(){++changes;}};
 struct Manager {
  enum class ResolutionUpdate { IDLE, REQUESTED, RUNNING, DEFERRED };
  std::atomic<ResolutionUpdate> m_resolutionUpdate{ResolutionUpdate::REQUESTED};
- bool m_nativeDVRate=true;float m_fps=24;Picture m_picture;
+ bool m_nativeDVRate=true,m_p20MonoRate=false;float m_fps=24;Picture m_picture;
  bool pending() const {return m_resolutionUpdate!=ResolutionUpdate::IDLE;}
  void RequestResolutionUpdate() REQUEST_BODY
  std::optional<XbmcThreads::EndTime<>> m_dvModeSwitchDeadline;
  Renderer renderer,*m_pRenderer=&renderer;Port port,*m_playerPort=&port;
- int ChoosePlaybackResolution(double fps,int width,int height,bool stereo,bool,bool,const Picture*)const{return CResolutionUtils::ChooseBestResolution(fps,width,height,stereo);}
+ int ChoosePlaybackResolution(double fps,int width,int height,bool stereo,bool,bool,const Picture*,bool)const{return CResolutionUtils::ChooseBestResolution(fps,width,height,stereo);}
  void UpdateLatencyTweak(){}
  void update() METHOD
 };
@@ -482,6 +482,10 @@ struct Resource {int resets=0;void OnResetDisplay(){++resets;}};
 struct Window {
  CHeldModeAnnouncement m_modeAnnouncement;CModeChangeHold m_modeHold;
  bool m_bRenderCreated=true,m_dispReset=false,pending=false;
+ bool m_dvStopPending=false, m_dvOrdinaryFrame=false;
+ struct {bool Captured() const {return false;}} m_dvState;
+ bool RefreshVideoSink(bool,bool,bool){return false;}
+ void TraceHDMI(bool){}
  int lost=0;Timer m_dispResetTimer,m_lldvEdidRefresh;
  struct {DVBRIDGE::OutputRoute route=DVBRIDGE::OutputRoute::NativeDV;} m_dvSelection;
  std::mutex m_resourceSection;

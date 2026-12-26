@@ -33,6 +33,8 @@ class NvidiaBufferRestore(unittest.TestCase):
 #include <queue>
 #include "cores/VideoPlayer/CB1ToneCurveRoute.h"
 #include "windowing/gbm/SDROutputGamut.h"
+#include "windowing/gbm/OutputSignal.h"
+using KODI::WINDOWING::GBM::HdrReferenceGuard;
 using KODI::WINDOWING::GBM::SDRHDMIAMDGuard;
 using KODI::WINDOWING::GBM::SDRHDMIExactDepth;
 using KODI::WINDOWING::GBM::SDRHDMIYcbcr;
@@ -58,12 +60,16 @@ struct CResolutionUtils {static bool IsCB1RefreshRate(double){return true;}};
 struct DRM {virtual ~DRM()=default;};
 inline constexpr int QUIRK_AMD_HDR10_HDMI_AUTO_FORMAT = 4;
 struct CDRMAtomic:DRM {
+ void RequireNativeHDR10CTAMode(){assert(false);}
  bool StableDPHDR10Rejected() const { return false; }
  bool HasQuirk(int)const{return false;}
  struct Connector {std::string_view GetType()const{return "HDMI-A";}
+  const char* HDR10Property(uint64_t)const{return "DVBRIDGE_HDR10_DEEP_COLOR";}
+  unsigned GetPropertyId(std::string_view)const{return 0;}
   bool strict=false;bool SupportsProperty(const char* name){return strict && std::string_view(name)=="DVBRIDGE_HDR10_DEEP_COLOR";}
   std::optional<int> GetPropertyEnumValue(const char*,const char*)const{return {};}
   unsigned GetId()const{return 0;}
+  uint64_t VideoEpoch()const{return 0;}
   std::optional<uint64_t> GetPropertyValue(const char*)const{return {};}}connector;
  struct Mode {unsigned hdisplay=3840,vdisplay=2160,flags=0,htotal=4400,vtotal=2250,clock=594000;}mode;
  bool stageOK=true,commitOK=true,active=false;unsigned accepted=0,missing=0;
@@ -72,6 +78,7 @@ struct CDRMAtomic:DRM {
  std::vector<int> attemptedHDR,attemptedGuard;
  gbm_bo* acceptedBuffer=nullptr;
  auto* GetConnector(){return &connector;} auto* GetSelectedMode(){return &mode;}
+ bool RestoreHDR10Guard(uint64_t value){return AddProperty(GetConnector(),"DVBRIDGE_HDR10_DEEP_COLOR",value);}
  bool AddProperty(Connector*,const char* name,int value){if(std::string_view(name)=="DVBRIDGE_HDR10_DEEP_COLOR")stagedGuard=value;return true;}
  bool IsActive(){return active;} bool IsSelectedModeCommitted(){return true;}
  void SetActive(bool value){active=value;}
@@ -118,6 +125,7 @@ bool BetaExtensiveDiagnosticsEnabled(){return false;}
 template<class... T>bool DiagnosticLog(T...){return false;}
 struct PlaybackNotification{static void OrdinaryOutputAccepted(bool){}};}
 struct Window {
+ bool m_packedHDR10TenBit=false;
  bool m_dvActivating=false;
  std::shared_ptr<const VideoPicture> m_deferredOrdinaryPicture;
  enum class OrdinaryDraw { Deferred, Awaiting, Attempted, Drawn };
@@ -128,7 +136,7 @@ struct Window {
  std::shared_ptr<DRM> m_DRM=std::make_shared<CDRMAtomic>();
  std::shared_ptr<Surface> m_GBM=std::make_shared<Surface>();
  CDVBridgeState m_dvState;bool m_dvStopPending=false,m_sdrConversion=false;
- struct {struct {struct {int gamut=DVBRIDGE_GAMUT_BT709;}sdr;}policy;unsigned hdr10Reference42212{};}m_dvSelection;
+ struct {struct {struct {int gamut=DVBRIDGE_GAMUT_BT709;}sdr;}policy;unsigned hdr10Reference42212{};bool hdr10Reference44412{},hdr10Reference42210{};}m_dvSelection;
  unsigned SDRHDMIOutputFormat(bool)const{return 0;}
  uint64_t NativeSDRHDMIFormatGuard(unsigned format)const{assert(!format);return 0;}
  bool SDRBT2020DeepColorSupported()const{return false;}
@@ -189,7 +197,7 @@ struct Window {
  @SIGNATURE@
  bool SameDrawableRestore(){const bool traceRestore=DVBRIDGE::BetaExtensiveDiagnosticsEnabled(); @IMMEDIATE@ return restored;}
  bool Ordinary(bool rendered){@ORDINARY@}
- bool HDR(std::shared_ptr<gbm_bo> carrier={}){bool presented=false,asynchronous=false;
+ bool HDR(std::shared_ptr<gbm_bo> carrier={}){auto* scanout=m_pascalHDRScanout;bool presented=false,asynchronous=false;
    // This fixture exercises the circuit without a curve.
    constexpr bool signalChange=false,guardedCurve=false,authoredHDR10=false;
    @PACKED_422@

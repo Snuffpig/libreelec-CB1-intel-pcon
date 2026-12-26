@@ -15,6 +15,7 @@ TV_PROFILE = {
     'dvbridge.expertgamut', 'dvbridge.expertblack', 'dvbridge.expertblackcustom',
     'dvbridge.expertblackcustomset', 'dvbridge.displaytargetpeak',
     'dvbridge.displaytargetblack', 'dvbridge.displaytargetgamut',
+    'dvbridge.displaytargetlldv', 'dvbridge.tvprofilemigrated',
 }
 # Remote access is an independent user opt-in, not a playback tuning.
 PRESERVED_ACCESS = {'dvbridge.studio'}
@@ -25,7 +26,7 @@ OWNED_EXTRAS = {
     'subtitles.bitmapauthoring', 'subtitles.bitmapplacement', 'subtitles.bitmapoffset',
     'subtitles.bitmapzoom', 'subtitles.bitmapsdrbrightness', 'subtitles.bitmapsdrsaturation',
     'subtitles.bitmaphdrbrightness', 'subtitles.bitmaphdrsaturation',
-    'audiooutput.dolbydialnorm', 'audiooutput.truehddialnorm', 'audiooutput.dtsdialnorm',
+    'audiooutput.dolbydialnorm', 'audiooutput.atmosdialnorm', 'audiooutput.truehddialnorm', 'audiooutput.dtsdialnorm',
     'videoscreen.colorrange', 'videoscreen.colorformat', 'videoscreen.maxbpc', 'debug.cb1logdetail',
 }
 

@@ -16,8 +16,8 @@ PKG_LONGDESC="A free and open source cross-platform media player."
 PKG_BUILD_FLAGS="+speed"
 
 CB1_KODI_SOURCE_REPOSITORY="https://github.com/CroqueMr/xbmc"
-CB1_KODI_SOURCE_COMMIT="ba026b1ae7b199176e3fb776c15e06c73fd8248e"
-CB1_KODI_SOURCE_SHA256="20abd72e8260431aa739e1f774e928d2c1492d4aa53159a9489ee1274c933272"
+CB1_KODI_SOURCE_COMMIT="81c1b8502f5d3913debd06cf409cd1ed131bb6ad"
+CB1_KODI_SOURCE_SHA256="8606fb46c822fd9b7b8da4dd7f86eeadfc06e8026c3831918fd8ca707f92c1e8"
 
 if [ "${PROJECT}" = "Generic" ] && [ "${TARGET_ARCH}" = "x86_64" ] && [ "${DISPLAYSERVER}" = "no" ]; then
   # This fork already contains the package and Generic GBM patch series.
@@ -373,7 +373,7 @@ post_unpack() {
     # Drop each kodi-99xx patch once CB1_KODI_SOURCE_COMMIT carries its fix
     # (see NUC11-PCON.md).
     local LC_ALL=C overlay
-    for overlay in kodi-9997-wire-output-telemetry-and-scantype.patch kodi-9998-gbm-display-latency.patch kodi-9999-native-width.patch kodi-9999-lookahead-startup-retry.patch; do
+    for overlay in kodi-9999-native-width.patch kodi-9999-pcon-1-bluray-clip-joins.patch kodi-9999-pcon-2-bluray-chosen-tracks.patch kodi-9998-gbm-display-latency.patch kodi-9999-pcon-3-interlaced-upscaler-cadence.patch; do
       patch --batch --forward --fuzz=0 -p1 -d "${PKG_BUILD}" < "${PROJECT_DIR}/${PROJECT}/patches/kodi/${overlay}" ||
         die "NUC11 PCON Kodi patch failed: ${overlay}"
     done

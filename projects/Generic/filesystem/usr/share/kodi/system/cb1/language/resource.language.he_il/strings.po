@@ -803,6 +803,14 @@ msgctxt "#41267"
 msgid "Neutralize dialogue normalization in supported DTS and DTS-HD passthrough streams."
 msgstr "נטרלו נרמול דיאלוג בזרמי DTS ו־DTS-HD נתמכים המועברים ישירות."
 
+msgctxt "#41268"
+msgid "Disable dialogue normalization for Dolby Digital Plus Atmos (experimental)"
+msgstr "ביטול נרמול דיאלוג עבור Dolby Digital Plus Atmos (ניסיוני)"
+
+msgctxt "#41269"
+msgid "Neutralize dialogue normalization for the Atmos presentation in supported Dolby Digital Plus passthrough streams."
+msgstr "נטרלו נרמול דיאלוג עבור מצג Atmos בזרמי Dolby Digital Plus נתמכים המועברים ישירות."
+
 msgctxt "#41270"
 msgid "SDR output gamut"
 msgstr "מכלול צבעי פלט SDR"
@@ -1589,7 +1597,7 @@ msgstr "מיפוי רוויה"
 
 msgctxt "#41705"
 msgid "Scanout container"
-msgstr "מעטפת סריקה לתצוגה"
+msgstr "פורמט מאגר GPU"
 
 msgctxt "#41706"
 msgid "Sent codec"
@@ -1795,6 +1803,130 @@ msgctxt "#41756"
 msgid "Grayscale"
 msgstr "גווני אפור"
 
+msgctxt "#41757"
+msgid "Requested"
+msgstr "מבוקש"
+
+msgctxt "#41758"
+msgid "Active"
+msgstr "פעיל"
+
+msgctxt "#41760"
+msgid "Auto · 10-bit preferred"
+msgstr "אוטומטי · עדיפות ל־10 ביט"
+
+msgctxt "#41761"
+msgid "Useful bits"
+msgstr "סיביות יעילות"
+
+msgctxt "#41762"
+msgid "Left eye"
+msgstr "עין שמאל"
+
+msgctxt "#41763"
+msgid "Right eye"
+msgstr "עין ימין"
+
+msgctxt "#41764"
+msgid "Connection"
+msgstr "חיבור"
+
+msgctxt "#41765"
+msgid "Dolby Vision precision"
+msgstr "Dolby Vision · דיוק"
+
+msgctxt "#41766"
+msgid "Dolby Vision P20 · Unsupported format"
+msgstr "Dolby Vision P20 · פורמט לא נתמך"
+
+msgctxt "#41770"
+msgid "Video Analyzer"
+msgstr "מנתח וידאו"
+
+msgctxt "#41771"
+msgid "Overview"
+msgstr "סקירה"
+
+msgctxt "#41772"
+msgid "Histogram"
+msgstr "היסטוגרמה"
+
+msgctxt "#41773"
+msgid "Luminance"
+msgstr "בהירות"
+
+msgctxt "#41774"
+msgid "Waveform"
+msgstr "צורת גל"
+
+msgctxt "#41775"
+msgid "Player Info"
+msgstr "מידע הנגן"
+
+msgctxt "#41776"
+msgid "Chromaticity"
+msgstr "צבעוניות"
+
+msgctxt "#41777"
+msgid "Peak"
+msgstr "שיא"
+
+msgctxt "#41778"
+msgid "Mean"
+msgstr "ממוצע"
+
+msgctxt "#41779"
+msgid "Frame peak"
+msgstr "שיא התמונה"
+
+msgctxt "#41780"
+msgid "Luma"
+msgstr "לומה"
+
+msgctxt "#41781"
+msgid "Input only"
+msgstr "קלט בלבד"
+
+msgctxt "#41782"
+msgid "Waiting for signal measurements"
+msgstr "ממתין למדידות"
+
+msgctxt "#41783"
+msgid "Highlight clipping"
+msgstr "קיטום אור"
+
+msgctxt "#41784"
+msgid "Shadow clipping"
+msgstr "קיטום צללים"
+
+msgctxt "#41785"
+msgid "Live"
+msgstr "חי"
+
+msgctxt "#41786"
+msgid "Freeze"
+msgstr "הקפאה"
+
+msgctxt "#41787"
+msgid "RGB Overlay"
+msgstr "חפיפת RGB"
+
+msgctxt "#41788"
+msgid "RGB Parade"
+msgstr "ערוצי RGB"
+
+msgctxt "#41789"
+msgid "Now"
+msgstr "עכשיו"
+
+msgctxt "#41790"
+msgid "Analysis unavailable"
+msgstr "הניתוח אינו זמין"
+
+msgctxt "#41791"
+msgid "No matching measurement"
+msgstr "אין מדידה מתאימה"
+
 msgctxt "#42656"
 msgid "SDR Native"
 msgstr "SDR מקורי"
@@ -1812,8 +1944,8 @@ msgid "GPU load"
 msgstr "עומס המעבד הגרפי"
 
 msgctxt "#43852"
-msgid "Video output formats"
-msgstr "תבניות פלט וידאו"
+msgid "HDMI formats by circuit"
+msgstr "תבניות HDMI לפי מסלול עיבוד"
 
 msgctxt "#43857"
 msgid "Dolby Vision Master Reference format"
@@ -1826,3 +1958,31 @@ msgstr "פלט תפריטי Kodi"
 msgctxt "#43921"
 msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
 msgstr "Dolby Vision LLDV 4:2:2 12 סיביות (ניסיוני)"
+
+msgctxt "#43877"
+msgid "TV profile"
+msgstr "פרופיל טלוויזיה"
+
+msgctxt "#43880"
+msgid "Peak luminance (nits)"
+msgstr "בהירות שיא (nits)"
+
+msgctxt "#43881"
+msgid "Black level (nits)"
+msgstr "רמת שחור (nits)"
+
+msgctxt "#43882"
+msgid "Target gamut"
+msgstr "מכלול צבעי הטלוויזיה"
+
+msgctxt "#43883"
+msgid "Not configured"
+msgstr "לא מוגדר"
+
+msgctxt "#43884"
+msgid "Edit TV profile"
+msgstr "הגדרת פרופיל טלוויזיה"
+
+msgctxt "#43923"
+msgid "Display EDID"
+msgstr "EDID של Dolby Vision"

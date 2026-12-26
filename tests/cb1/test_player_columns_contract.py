@@ -2,7 +2,7 @@ from pathlib import Path
 import unittest
 import subprocess
 import tempfile
-from test_native_video_source import TREE
+from test_native_video_source import TREE, body as function_body
 from localization_helpers import english_panel
 import xml.etree.ElementTree as ET
 ROOT=Path(__file__).resolve().parents[2]
@@ -22,28 +22,53 @@ class PlayerColumns(unittest.TestCase):
   patch=PATCH.read_text(encoding='utf-8')
   for unwanted in ('ACTION_SELECT_ITEM','ACTION_MOVE_UP','ACTION_PAGE_DOWN','SetScrollOffset','GUIDialogTextViewer','FitPanel'):
    self.assertNotIn(unwanted,patch)
+ def test_analyzer_text_uses_the_panel_clip_and_restores_it(self):
+  source=(TREE/'xbmc/dialogs/VideoAnalyzerPanel.cpp').read_text()
+  render=function_body(source,'void CVideoAnalyzerPanel::Render()')
+  self.assertRegex(render,r'if \(!gfx\.SetClipRegion\(left, top, width, height\)\)\s+return;')
+  labels=render[render.index('gfx.SetClipRegion('):render.index('gfx.RestoreClipRegion();')]
+  self.assertIn('v.panel.heading.Render(',labels)
+  self.assertIn('CGUITextLayout::DrawText(',labels)
+  self.assertEqual(labels.count('return;'),1)
  def test_native_o_handler_keeps_the_old_behavior(self):
   source=(TREE/'xbmc/dialogs/GUIDialogPlayerProcessInfo.cpp').read_text()
   start=source.index('bool CGUIDialogPlayerProcessInfo::OnAction(')
   body=source[source.index('{',start):].strip()
-  for unwanted in ('ACTION_SELECT_ITEM','ACTION_MOVE_UP','ACTION_MOVE_DOWN','ACTION_PAGE_UP','ACTION_PAGE_DOWN'):
+  for unwanted in ('ACTION_MOVE_UP','ACTION_MOVE_DOWN','ACTION_PAGE_UP','ACTION_PAGE_DOWN'):
    self.assertNotIn(unwanted,body)
   program=r'''
 #include <cassert>
 #include <initializer_list>
-constexpr int ACTION_PLAYER_PROCESS_INFO=7;
+#include <memory>
+constexpr int ACTION_PLAYER_PROCESS_INFO=7, ACTION_SELECT_ITEM=8, ACTION_NAV_BACK=9;
+constexpr int ACTION_PREVIOUS_MENU=10, ACTION_MOVE_LEFT=11, ACTION_MOVE_RIGHT=12;
+struct CVideoAnalyzerPanel {int tab=0;void Move(int step){tab+=step;}};
 struct CAction {int id;int GetID()const{return id;}};
 struct CGUIDialog {virtual ~CGUIDialog()=default;virtual bool OnAction(const CAction&){return false;}};
 struct CDVPlaybackModes {static inline bool enabled=false;static inline int shown=0;
  static bool MenuEnabled(){return enabled;}static void ShowMenu(){++shown;}};
 struct CGUIDialogPlayerProcessInfo:CGUIDialog {
  int closed=0;bool force=false;
+ std::unique_ptr<CVideoAnalyzerPanel> m_analyzer;
+ int m_nextRefresh=500;
+ bool enhanced=false,visible=false;
+ struct Value {bool flag;bool asBoolean() const{return flag;}};
+ Value GetProperty(const char*) const{return {enhanced};}
+ void SetProperty(const char*,bool enabled){visible=enabled;}
+ void MarkDirtyRegion(){}
  void Close(bool f=false){++closed;force=f;}
  bool OnAction(const CAction& action) override BODY
 };
 int main(){
  CGUIDialogPlayerProcessInfo dialog;
- for(int action:{1,2,3,4,5})assert(!dialog.OnAction({action}));
+ for(int action:{1,2,3,4,5,8,9,10,11,12})assert(!dialog.OnAction({action}));
+ dialog.enhanced=true;
+ for(int back:{ACTION_NAV_BACK,ACTION_PREVIOUS_MENU,ACTION_SELECT_ITEM}){
+   assert(dialog.OnAction({ACTION_SELECT_ITEM})&&dialog.visible&&dialog.m_nextRefresh==0);
+   assert(dialog.OnAction({ACTION_MOVE_RIGHT})&&dialog.m_analyzer->tab==1);
+   assert(dialog.OnAction({ACTION_MOVE_LEFT})&&dialog.m_analyzer->tab==0);
+   assert(dialog.OnAction({back})&&!dialog.visible&&!dialog.m_analyzer);
+ }
  assert(dialog.closed==0&&CDVPlaybackModes::shown==0);
  assert(dialog.OnAction({7})&&dialog.closed==1&&!dialog.force);
  CDVPlaybackModes::enabled=true;
@@ -87,10 +112,24 @@ int main(){
   dv=panel.find('./include[@name="DVInputDolbyVisionFields"]')
   self.assertIsNone(dv.find('.//param[@name="value"][@value="$INFO[Window(playerprocessinfo).Property(DV.HDR10PlusCarried)]"]'))
   self.assertIn('SetProperty("DV.HDR10PlusCarried"',patch)
-  layout=panel.find('./include[@name="DVProcessLayout"]')
-  static=layout.find('.//include[.="DVStaticHDRFields"]')
-  self.assertIn('String.IsEmpty(Window(playerprocessinfo).Property(DV.Transport))',static.get('condition'))
   self.assertIn('const bool metadata = active && data.metadata;', (TREE/'xbmc/dialogs/GUIDialogPlayerProcessInfo.cpp').read_text())
+ def test_static_source_rows_survive_reopening_with_an_active_dv_transport(self):
+  panel=english_panel(PANEL, TREE)
+  processing=panel.find('./include[@name="DVProcessLayout"]//control[@id="$PARAM[col2]"]')
+  # On reopen DV.Transport is populated before Kodi resolves the includes.
+  fields=processing.findall('./include[.="DVStaticHDRFields"]')
+  self.assertEqual(len(fields),1)
+  self.assertIsNone(fields[0].get('condition'))
+  rows=panel.findall('./include[@name="DVStaticHDRFields"]/definition/include[@content="DVInfoRow"]')
+  self.assertEqual(len(rows),2)
+  conditions=[]
+  for row,field in zip(rows,('SourceMastering','SourceLight')):
+   prop=f'Window(playerprocessinfo).Property(DV.{field})'
+   self.assertEqual(row.find('./param[@name="value"]').get('value'),f'$INFO[{prop}]')
+   visible=f'!String.IsEmpty({prop}) + !String.IsEqual({prop},N/A)'
+   self.assertEqual(row.find('./param[@name="visible"]').get('value'),visible)
+   conditions.append(f'[{visible}]')
+  self.assertEqual(panel.find('./expression[@name="DVHasStaticSourceMetadata"]').text,' | '.join(conditions))
  def test_forwarded_trims_have_dedicated_output_properties(self):
   panel=PANEL.read_text(encoding="utf8");patch=PATCH.read_text(encoding="utf8")
   for level in (2,8):
@@ -156,7 +195,9 @@ int main(){
            ('DVBlockChip','texture'):('cb1-chip.png','6'),
            ('DVMeterBar','texturebg'):('cb1-bar.png','2,0,2,0'),
            ('DVMeterBar','midtexture'):('cb1-bar.png','2,0,2,0')}
+  rounded['DVProcessPanel','texture']=('cb1-switch-panel.png','30')
   seen=[]
+  hint=[]
   # The playback-mode chooser is a separate dialog, outside the information panel.
   for include in panel.findall('./include'):
    if include.get('name','').startswith('CB1PlaybackMode'):continue
@@ -166,14 +207,27 @@ int main(){
       self.assertTrue(color.startswith('FF'),(include.get('name'),color))
     if node.tag in ('texture','texturebg','midtexture') and node.text:
      key=(include.get('name'),node.tag)
-     if key in rounded:
+     if key==('DVAnalyzerHint','texture') and node.text.endswith('/cb1-chip.png'):
+      hint.append(node.get('border'))
+     elif key in rounded:
       asset,border=rounded[key]
       self.assertEqual(node.text,'special://xbmc/media/'+asset)
       self.assertEqual(node.get('border'),border)
       seen.append(key)
      else:self.assertEqual(node.text,'special://xbmc/media/cb1-white.png')
    self.assertFalse(include.findall('.//animation'))
+  self.assertEqual(hint,['6','6'])
   self.assertEqual(sorted(seen),sorted(rounded))
+ def test_all_data_rows_use_the_same_caption_and_value_colours(self):
+  panel=ET.parse(PANEL)
+  template=panel.find('./include[@name="DVInfoRow"]')
+  controls={c.findtext('label'):c.findtext('textcolor') for c in template.iter('control') if c.get('type')=='label'}
+  self.assertEqual(controls,{'$PARAM[label]':'FF77848A','$PARAM[value]':'FFEEF2F3'})
+  for row in panel.findall('.//include[@content="DVInfoRow"]'):
+   label=row.find('./param[@name="label"]').get('value')
+   with self.subTest(label=label):
+    self.assertIsNone(row.find('./param[@name="labelcolor"]'))
+    self.assertNotIn('[COLOR',label)
  def test_source_metadata_details_remain_applied_and_neutral(self):
   panel=english_panel(PANEL, TREE)
   layout=panel.find('./include[@name="DVProcessLayout"]')
@@ -186,12 +240,10 @@ int main(){
   self.assertLess(list(processing).index(heading),list(processing).index(processing.find('./include[.="DVSourceMetadataFields"]')))
   self.assertLess(list(processing).index(heading),list(processing).index(processing.find('./include[.="DVStaticHDRFields"]')))
   visible=heading.find('./param[@name="visible"]').get('value')
+  self.assertEqual(visible,'[$PARAM[dv] + $EXP[DVHasAppliedSourceMetadata]] | $EXP[DVHasStaticSourceMetadata]')
   for expression in ('DVHasAppliedSourceMetadata','DVHasStaticSourceMetadata'):
    self.assertIn(f'$EXP[{expression}]',visible)
    self.assertIsNotNone(panel.find(f'./expression[@name="{expression}"]'))
-  for name in ('DVSourceMetadataFields','DVUsedHDRFields','DVUsedHDR10PlusFields'):
-   for row in panel.findall('./include[@name="'+name+'"]/definition/include[@content="DVInfoRow"]'):
-    self.assertEqual(row.find('./param[@name="labelcolor"]').get('value'),'FFEEF2F3')
   usage=panel.find('./include[@name="DVUsageChips"]')
   for p in usage.findall('.//param[@name="color"]'):self.assertEqual(p.get('value'),'FFE6ECEE')
   for p in usage.findall('.//param[@name="fill"]'):self.assertEqual(p.get('value'),'FF2E3539')

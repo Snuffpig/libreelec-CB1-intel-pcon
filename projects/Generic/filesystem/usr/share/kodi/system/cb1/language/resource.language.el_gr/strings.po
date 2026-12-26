@@ -803,6 +803,14 @@ msgctxt "#41267"
 msgid "Neutralize dialogue normalization in supported DTS and DTS-HD passthrough streams."
 msgstr "Εξουδετερώνει την κανονικοποίηση διαλόγων σε υποστηριζόμενες ροές DTS και DTS-HD με απευθείας διέλευση."
 
+msgctxt "#41268"
+msgid "Disable dialogue normalization for Dolby Digital Plus Atmos (experimental)"
+msgstr "Απενεργοποίηση κανονικοποίησης διαλόγων για Dolby Digital Plus Atmos (πειραματικό)"
+
+msgctxt "#41269"
+msgid "Neutralize dialogue normalization for the Atmos presentation in supported Dolby Digital Plus passthrough streams."
+msgstr "Εξουδετερώνει την κανονικοποίηση διαλόγων για την παρουσίαση Atmos σε υποστηριζόμενες ροές Dolby Digital Plus με απευθείας διέλευση."
+
 msgctxt "#41270"
 msgid "SDR output gamut"
 msgstr "Χρωματική γκάμα εξόδου SDR"
@@ -1589,7 +1597,7 @@ msgstr "Χαρτογράφηση κορεσμού"
 
 msgctxt "#41705"
 msgid "Scanout container"
-msgstr "Περιέκτης scanout"
+msgstr "Μορφή buffer GPU"
 
 msgctxt "#41706"
 msgid "Sent codec"
@@ -1795,6 +1803,130 @@ msgctxt "#41756"
 msgid "Grayscale"
 msgstr "Κλίμακα του γκρι"
 
+msgctxt "#41757"
+msgid "Requested"
+msgstr "Αίτημα"
+
+msgctxt "#41758"
+msgid "Active"
+msgstr "Ενεργό"
+
+msgctxt "#41760"
+msgid "Auto · 10-bit preferred"
+msgstr "Αυτόματο · προτίμηση 10 bit"
+
+msgctxt "#41761"
+msgid "Useful bits"
+msgstr "Ωφέλιμα bit"
+
+msgctxt "#41762"
+msgid "Left eye"
+msgstr "Αριστερό μάτι"
+
+msgctxt "#41763"
+msgid "Right eye"
+msgstr "Δεξί μάτι"
+
+msgctxt "#41764"
+msgid "Connection"
+msgstr "Σύνδεση"
+
+msgctxt "#41765"
+msgid "Dolby Vision precision"
+msgstr "Dolby Vision · Ακρίβεια"
+
+msgctxt "#41766"
+msgid "Dolby Vision P20 · Unsupported format"
+msgstr "Dolby Vision P20 · Μη υποστηριζόμενη μορφή"
+
+msgctxt "#41770"
+msgid "Video Analyzer"
+msgstr "Ανάλυση βίντεο"
+
+msgctxt "#41771"
+msgid "Overview"
+msgstr "Σύνοψη"
+
+msgctxt "#41772"
+msgid "Histogram"
+msgstr "Ιστόγραμμα"
+
+msgctxt "#41773"
+msgid "Luminance"
+msgstr "Φωτεινότητα"
+
+msgctxt "#41774"
+msgid "Waveform"
+msgstr "Κυματομορφή"
+
+msgctxt "#41775"
+msgid "Player Info"
+msgstr "Στοιχεία αναπαραγωγής"
+
+msgctxt "#41776"
+msgid "Chromaticity"
+msgstr "Χρωματικότητα"
+
+msgctxt "#41777"
+msgid "Peak"
+msgstr "Κορυφή"
+
+msgctxt "#41778"
+msgid "Mean"
+msgstr "Μέσος όρος"
+
+msgctxt "#41779"
+msgid "Frame peak"
+msgstr "Κορυφή καρέ"
+
+msgctxt "#41780"
+msgid "Luma"
+msgstr "Luma"
+
+msgctxt "#41781"
+msgid "Input only"
+msgstr "Μόνο είσοδος"
+
+msgctxt "#41782"
+msgid "Waiting for signal measurements"
+msgstr "Αναμονή μετρήσεων"
+
+msgctxt "#41783"
+msgid "Highlight clipping"
+msgstr "Καμένα φωτεινά"
+
+msgctxt "#41784"
+msgid "Shadow clipping"
+msgstr "Χαμένες σκιές"
+
+msgctxt "#41785"
+msgid "Live"
+msgstr "Ζωντανά"
+
+msgctxt "#41786"
+msgid "Freeze"
+msgstr "Πάγωμα"
+
+msgctxt "#41787"
+msgid "RGB Overlay"
+msgstr "Επικάλυψη RGB"
+
+msgctxt "#41788"
+msgid "RGB Parade"
+msgstr "Παράθεση RGB"
+
+msgctxt "#41789"
+msgid "Now"
+msgstr "Τώρα"
+
+msgctxt "#41790"
+msgid "Analysis unavailable"
+msgstr "Ανάλυση μη διαθέσιμη"
+
+msgctxt "#41791"
+msgid "No matching measurement"
+msgstr "Δεν βρέθηκε αντίστοιχη μέτρηση"
+
 msgctxt "#42656"
 msgid "SDR Native"
 msgstr "SDR Εγγενές"
@@ -1812,8 +1944,8 @@ msgid "GPU load"
 msgstr "Φόρτος GPU"
 
 msgctxt "#43852"
-msgid "Video output formats"
-msgstr "Μορφές εξόδου βίντεο"
+msgid "HDMI formats by circuit"
+msgstr "Μορφές HDMI ανά κύκλωμα"
 
 msgctxt "#43857"
 msgid "Dolby Vision Master Reference format"
@@ -1826,3 +1958,31 @@ msgstr "Έξοδος μενού Kodi"
 msgctxt "#43921"
 msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
 msgstr "Dolby Vision LLDV 4:2:2 12 bit (πειραματικό)"
+
+msgctxt "#43877"
+msgid "TV profile"
+msgstr "Προφίλ TV"
+
+msgctxt "#43880"
+msgid "Peak luminance (nits)"
+msgstr "Μέγιστη φωτεινότητα (nits)"
+
+msgctxt "#43881"
+msgid "Black level (nits)"
+msgstr "Στάθμη μαύρου (nits)"
+
+msgctxt "#43882"
+msgid "Target gamut"
+msgstr "Χρωματική γκάμα TV"
+
+msgctxt "#43883"
+msgid "Not configured"
+msgstr "Δεν έχει οριστεί"
+
+msgctxt "#43884"
+msgid "Edit TV profile"
+msgstr "Ρύθμιση προφίλ TV"
+
+msgctxt "#43923"
+msgid "Display EDID"
+msgstr "Dolby Vision EDID"

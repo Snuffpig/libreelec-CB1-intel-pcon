@@ -231,6 +231,8 @@ int main() {
  output.effective=CDVPlaybackInfo::PlayerLedMode;output.lldv.emplace();output.lldv->edidVersion=2;output.gamut=2;
  output.target=800;output.displayBlack=0.002;refresh();
  assert(properties["DV.TVProfile"]=="EDID v2 / 800 nits");
+ output.lldv->manualTarget=true;refresh();
+ assert(properties["DV.TVProfile"]=="TV profile / 800 nits");
  assert(properties["DV.DisplayBlack"]=="0.002 nits" && properties["DV.HDR10Target"].empty());
  output.lldv.reset();
  output.flags=CDVPlaybackInfo::SDR;output.effective=8;output.target=100;output.sdrGamma=2.4;
@@ -317,7 +319,17 @@ int main() {
         panel=english_panel(PANEL, TREE)
         rows=(panel.findall('.//include[@content="DVInfoRow"]')+
               panel.findall('.//include[@content="DVStackedRow"]'))
-        self.assertEqual(len(rows),77)
+        # Signal and colour occupy the same slot, depending on TV-led tunnelling.
+        self.assertEqual(len(rows),79)
+        view = [r for r in rows if 'Property(DV.View)' in r.find('./param[@name="value"]').get('value')]
+        self.assertEqual(len(view), 1)
+        self.assertIn('!String.IsEmpty(Window(playerprocessinfo).Property(DV.View))',
+                      view[0].find('./param[@name="visible"]').get('value'))
+        output=panel.find('./include[@name="DVOutputFields"]')
+        visibility={r.find('./param[@name="visible"]').get('value') for r in output.findall(
+            './definition/include[@content="DVInfoRow"]') if r.find('./param[@name="visible"]') is not None}
+        tunnel='String.IsEqual(Window(playerprocessinfo).Property(DV.Tunnel),true)'
+        self.assertTrue({tunnel,'!'+tunnel} <= visibility)
         self.assertEqual(sum('Property(DV.DisplayBlack)' in r.find('./param[@name="value"]').get('value')
                              for r in rows), 1)
         self.assertIsNone(panel.find('./variable[@name="DVAudioOutput"]'))
@@ -369,8 +381,11 @@ int main() {
             self.assertIn('Property(DV.'+name+')',text,name)
         for name in ('L2Targets','L3','L4','L8Targets','L9','L10','L11','L254','L255',
                      'HDR10PlusTarget','HDR10PlusMaxSCL','HDR10PlusAverage','HDR10PlusCurve',
-                     'SourceColour','ProfileDetail','Layers','HDR10TargetOrigin','Precision','Committed'):
+                     'SourceColour','ProfileDetail','Layers','HDR10TargetOrigin','Precision','UsefulBits'):
             self.assertIn(name,names)
+        self.assertNotIn('Committed', names)
+        self.assertNotIn('Property(DV.Committed)', text)
+        self.assertNotIn('Property(DV.LinkLabel)', text)
 
     def test_memory_meter_reads_the_refreshed_property(self):
         # System.Memory parses /proc/meminfo on every evaluation; the dialog samples it at 2 Hz.

@@ -1,0 +1,177 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Snuffpig <181518943+Snuffpig@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 20:10:45 +0000
+Subject: [PATCH] BlurayDovi: keep the enhancement layer of the last pictures
+ at a clip join
+
+After a seek inside a clip the enhancement layer can run a unit ahead of
+the base layer. At the next clip those units were discarded, although
+their base pictures were already with the decoder and could not be
+completed without them.
+
+Hand them over before the first packet of the new clip.
+---
+ .../VideoPlayer/DVDDemuxers/BlurayDovi.h      | 30 ++++++++++++++++++-
+ 1 file changed, 29 insertions(+), 1 deletion(-)
+
+diff --git a/xbmc/cores/VideoPlayer/DVDDemuxers/BlurayDovi.h b/xbmc/cores/VideoPlayer/DVDDemuxers/BlurayDovi.h
+index 488b80447f..e4eb2f50ea 100644
+--- a/xbmc/cores/VideoPlayer/DVDDemuxers/BlurayDovi.h
++++ b/xbmc/cores/VideoPlayer/DVDDemuxers/BlurayDovi.h
+@@ -90,6 +90,7 @@ public:
+       if (filter) av_bsf_flush(filter.get());
+     m_base.clear();
+     m_enhancement.clear();
++    m_tail.clear();
+     m_rpu.clear();
+     m_bytes = 0;
+     m_error = "";
+@@ -139,7 +140,21 @@ public:
+         if (m_restartPeer != -1) return Reject("overlapping-discontinuity");
+         const auto peerDts = m_lastDts[!enhancement];
+         if (peerDts == AV_NOPTS_VALUE) return Reject("missing-peer-dts");
++        // The base pictures of these units are already with the decoder and cannot be
++        // completed without them. Units whose base never arrived have no picture to finish.
++        std::deque<Packet> tail;
++        while (!m_enhancement.empty())
++        {
++          const auto record = m_rpu.find(Identity(m_enhancement.front()->pts, true));
++          if (record != m_rpu.end() && !record->second.emitted)
++            break;
++          tail.push_back(std::move(m_enhancement.front()));
++          m_enhancement.pop_front();
++        }
++        const uint64_t tailEpoch = m_epoch;
+         Reset(true);
++        m_tail = std::move(tail);
++        m_tailEpoch = tailEpoch;
+         m_lastDts[!enhancement] = peerDts;
+         m_restartPeer = !enhancement;
+         m_discontinuity = true;
+@@ -250,6 +265,14 @@ public:
+   int Take(AVPacket* output, bool end = false)
+   {
+     m_timing = {};
++    if (!m_tail.empty())
++    {
++      av_packet_unref(output); // Finish the previous epoch before the restarted layers.
++      m_timing = {AV_NOPTS_VALUE, Identity(m_tail.front()->pts, true), m_tailEpoch, false, m_clock,
++                  std::shared_ptr<const AVPacket>(std::move(m_tail.front()))};
++      m_tail.pop_front();
++      return 0;
++    }
+     if (m_base.empty())
+     {
+       if (!end) return AVERROR(EAGAIN);
+@@ -325,7 +348,10 @@ public:
+   };
+   const SourceTiming& Timing() const { return m_timing; }
+ 
+-  bool Pending() const { return !m_base.empty() || !m_enhancement.empty() || !m_rpu.empty(); }
++  bool Pending() const
++  {
++    return !m_tail.empty() || !m_base.empty() || !m_enhancement.empty() || !m_rpu.empty();
++  }
+   const char* LastError() const { return m_error; }
+   struct QueueState
+   {
+@@ -416,6 +442,8 @@ private:
+   }
+ 
+   std::deque<Packet> m_base, m_enhancement;
++  std::deque<Packet> m_tail; // Enhancement left over from the epoch before a restart.
++  uint64_t m_tailEpoch{0};
+   // Keep each layer's decode order; associate RPU only by presentation time.
+   struct Rpu
+   {
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Snuffpig <181518943+Snuffpig@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 20:10:45 +0000
+Subject: [PATCH] DVDVideoCodecFFmpeg: finish the old clip before restarting
+ the DV decoders
+
+A new clip starts a new layer epoch, and both decoders were reset on its
+first packet. The pictures still inside them were lost, about a second
+at 24 fps, and playback stood still for as long.
+
+Refuse the packet until those pictures have been handed over, then reset
+as before.
+---
+ .../DVDCodecs/Video/DVDVideoCodecFFmpeg.cpp   | 29 +++++++++++++++++++
+ .../DVDCodecs/Video/DVDVideoCodecFFmpeg.h     |  2 ++
+ 2 files changed, 31 insertions(+)
+
+diff --git a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.cpp b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.cpp
+index 896094ac2e..1d98fd898a 100644
+--- a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.cpp
++++ b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.cpp
+@@ -806,6 +806,13 @@ bool CDVDVideoCodecFFmpeg::AddData(const DemuxPacket &packet)
+       m_dvFailed = true;
+       return true;
+     }
++    // Pictures from before the boundary are still inside the decoders. Refuse the packet
++    // until GetPicture() has handed them over, or the end of the clip is never shown.
++    if (m_dvEpochDrain || (m_startedInput && !m_eof))
++    {
++      m_dvEpochDrain = true;
++      return false;
++    }
+     Reset(); // Both native decoders and pending pictures share this boundary.
+   }
+   const bool terminalEnhancement = layer.valid && layer.basePts == AV_NOPTS_VALUE &&
+@@ -988,6 +995,27 @@ void CDVDVideoCodecFFmpeg::ReportDVStartup(unsigned fact, const char* stage) noe
+ 
+ CDVDVideoCodec::VCReturn CDVDVideoCodecFFmpeg::GetPicture(VideoPicture* pVideoPicture)
+ {
++#ifdef HAVE_DVBRIDGE
++  if (m_dvEpochDrain && !(m_codecControlFlags & DVD_CODEC_CTRL_POLL))
++  {
++    m_codecControlFlags |= DVD_CODEC_CTRL_DRAIN;
++    const auto result = GetPairedPicture(pVideoPicture);
++    if (result == VC_PICTURE || result == VC_NONE || result == VC_REOPEN || result == VC_FLUSHED)
++      return result;
++    // Nothing more can be shown from before the boundary. This is not the end of the stream,
++    // and a picture that cannot be completed must not stop the clip that follows.
++    if (result != VC_EOF)
++      CLog::Log(LOGWARNING, "DV layers: the end of the previous clip could not be completed");
++    m_dvEpochDrain = false;
++    m_eof = true;
++    return VC_BUFFER;
++  }
++#endif
++  return GetPairedPicture(pVideoPicture);
++}
++
++CDVDVideoCodec::VCReturn CDVDVideoCodecFFmpeg::GetPairedPicture(VideoPicture* pVideoPicture)
++{
+ #ifdef HAVE_DVBRIDGE
+   if (m_dvFel)
+   {
+@@ -1641,6 +1669,7 @@ void CDVDVideoCodecFFmpeg::Reset()
+   m_dvPending.clear();
+   dvbridge_fel_reset(m_dvFel.get());
+   m_dvFailed = false;
++  m_dvEpochDrain = false;
+   m_dvLayerEpoch = 0;
+   m_dvVideoWindow = false;
+ #endif
+diff --git a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.h b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.h
+index ad2e48cf77..c2600d5094 100644
+--- a/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.h
++++ b/xbmc/cores/VideoPlayer/DVDCodecs/Video/DVDVideoCodecFFmpeg.h
+@@ -76,6 +76,7 @@ protected:
+   std::optional<AVMasteringDisplayMetadata> m_sourceMasteringMetadata;
+   std::optional<AVContentLightMetadata> m_sourceLightMetadata;
+   CDVDVideoCodec::VCReturn GetBasePicture(VideoPicture* picture);
++  CDVDVideoCodec::VCReturn GetPairedPicture(VideoPicture* pVideoPicture);
+   CDVDVideoCodec::VCReturn GetMVHEVCPicture(AVFrame* frame, VideoPicture* picture);
+   bool PacksMVHEVC() const;
+ #ifdef HAVE_DVBRIDGE
+@@ -83,6 +84,7 @@ protected:
+   std::deque<std::shared_ptr<VideoPicture>> m_dvPending;
+   bool m_dvFailed{false};
+   uint64_t m_dvLayerEpoch{0};
++  bool m_dvEpochDrain{false}; // Pictures of the previous epoch are still being handed over.
+   bool m_dvVideoWindow{false};
+   unsigned m_dvStartupReported{};
+   uint64_t m_dvDiagnosticGeneration{};

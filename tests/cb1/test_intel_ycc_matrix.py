@@ -15,7 +15,7 @@ class IntelYccMatrix(unittest.TestCase):
                 'drivers/gpu/drm/i915/display/intel_color.c').read_text().replace(
                     '*\nintel_csc_rgb_to_ycbcr', '*intel_csc_rgb_to_ycbcr')
         matrices='\n'.join(re.findall(
-            r'static const struct intel_csc_matrix ilk_csc_matrix_\w+ = \{.*?^\};',
+            r'static const struct intel_csc_matrix (?:ilk_csc_matrix_\w+|hdmi_ycc709|hdmi_ycc2020) = \{.*?^\};',
             source,re.M|re.S))
         helpers=(function(source,'intel_csc_rgb_to_ycbcr')
                  if 'intel_csc_rgb_to_ycbcr(' in source else '')
@@ -43,7 +43,7 @@ static unsigned intel_hdmi_infoframe_enable(unsigned t){return t==HDMI_INFOFRAME
 struct intel_display {void *drm;struct{bool geminilake;}platform;};
 struct hdmi_avi_infoframe {int colorspace,colorimetry,extended_colorimetry;};
 struct drm_dp_vsc_sdp {int pixelformat,colorimetry;};
-struct intel_crtc_state {struct{void*ctm;}hw;bool csc_enable,limited_color_range;
+struct intel_crtc_state {struct{void*ctm;}hw;bool csc_enable,limited_color_range,native_hdmi_ycc,hdmi_xv36;
  unsigned csc_mode;int output_format;struct intel_csc_matrix csc,output_csc;
  struct{unsigned enable;struct{struct hdmi_avi_infoframe avi;}avi;
  struct drm_dp_vsc_sdp vsc;}infoframes;};
@@ -102,7 +102,37 @@ int main(void){
   if(generation)icl_assign_csc(&s);else ilk_assign_csc(&s);
   const struct intel_csc_matrix*m=generation?&s.output_csc:&s.csc;
   if(want)check2020(m);else assert(!memcmp(m,&ilk_csc_matrix_rgb_to_ycbcr,sizeof(*m)));
+  if(scenario==0 || scenario==3 || scenario==5){
+   struct intel_csc_matrix previous=*m;
+   s.native_hdmi_ycc=true;
+   if(generation)icl_assign_csc(&s);else ilk_assign_csc(&s);
+   const struct intel_csc_matrix*expected=scenario==5?&previous:
+      (scenario==0?&hdmi_ycc2020:&hdmi_ycc709);
+   assert(!memcmp(m,expected,sizeof(*m)));
+   s.native_hdmi_ycc=false;
+   if(generation)icl_assign_csc(&s);else ilk_assign_csc(&s);
+   assert(!memcmp(m,&previous,sizeof(*m)));
+  }
  }
+ /* Preserve native samples on entry, then restore the output CSC on exit. */
+ s.output_format=INTEL_OUTPUT_FORMAT_YCBCR444;
+ s.hdmi_xv36=true;
+ s.csc_mode=0;
+ memset(&s.output_csc,0xff,sizeof(s.output_csc));
+ icl_assign_csc(&s);
+ assert(!memcmp(&s.output_csc,&(struct intel_csc_matrix){0},sizeof(s.output_csc)));
+ s.hdmi_xv36=false;
+ s.csc_mode=ICL_OUTPUT_CSC_ENABLE;
+ /* A negotiated Auto 420 link must use the same BT.2020 codes as 444. */
+ s.output_format=INTEL_OUTPUT_FORMAT_YCBCR420;
+ s.native_hdmi_ycc=true;
+ s.infoframes.enable=1;
+ s.infoframes.avi.avi.colorspace=HDMI_COLORSPACE_YUV420;
+ icl_assign_csc(&s);
+ assert(!memcmp(&s.output_csc,&hdmi_ycc2020,sizeof(s.output_csc)));
+ s.native_hdmi_ycc=false;
+ icl_assign_csc(&s);
+ assert(!memcmp(&s.output_csc,&ilk_csc_matrix_rgb_to_ycbcr2020,sizeof(s.output_csc)));
  s.output_format=INTEL_OUTPUT_FORMAT_RGB;s.limited_color_range=false;s.csc_enable=false;s.csc_mode=0;
  ilk_assign_csc(&s);assert(!memcmp(&s.csc,&(struct intel_csc_matrix){0},sizeof(s.csc)));
  icl_assign_csc(&s);assert(!memcmp(&s.output_csc,&(struct intel_csc_matrix){0},sizeof(s.csc)));

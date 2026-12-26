@@ -83,7 +83,7 @@ bool AcceptsBaseToneCurve(const VideoPicture& picture, const Capabilities& caps)
 bool FinishOutputCurveSwitch(uint64_t,uint64_t,bool){return false;}
 struct Selection {DVBRIDGE::OutputRoute route=DVBRIDGE::OutputRoute::Vanilla;
  DVBRIDGE::Policy policy;DVBRIDGE::OutputReason reason=DVBRIDGE::OutputReason::None;
- uint64_t lldvEdidGeneration{};unsigned lldvRgbScanoutBits{8},hdr10Reference42212{};
+ uint64_t lldvEdidGeneration{};unsigned lldvRgbScanoutBits{8},hdr10Reference42212{};bool hdr10Reference44412{},hdr10Reference42210{};
  struct Curve {uint64_t revision;};std::optional<Curve> curve;};
 struct CDVBridgeGLES {
  bool PlayerLed()const{return false;}
@@ -123,6 +123,7 @@ struct CWinSystemGbmEGLContext {
 enum {DVBRIDGE_GAMUT_BT709=1,DVBRIDGE_GAMUT_BT2020=3};
 struct CWinSystemGbmGLESContext : CWinSystemGbmEGLContext {
  bool m_dvEndPending=false;
+ struct {void CancelStopCheck(){}} m_tvLedEdidRecovery;
  bool WaitForCommittedTVLedEdid(const VideoPicture&){return false;}
  int TVLedEdidOwner(const VideoPicture&)const{return 0;}
  void TrackTVLedEdid(int){}
@@ -133,7 +134,8 @@ struct CWinSystemGbmGLESContext : CWinSystemGbmEGLContext {
  unsigned SDRHDMIOutputFormat(bool = false)const{return 0;}
  int SDRScanoutDepth(bool)const{return 8;}
  bool RejectSDRHDMIFormat(unsigned format){assert(format==0);return false;}
- bool RejectHDR10Reference42212(bool requested){assert(!requested);return false;}
+ bool PrepareReference444(){assert(false);return false;}
+ bool RejectHDR10Reference42212(bool requested,bool xv36){assert(!requested && !xv36);return false;}
  bool HasFloatOutput()const{return false;}
  bool m_sdrBT2020Rejected{};
  std::pair<uint64_t,std::string> m_sdrBT2020OutputKey,m_pendingSDRBT2020OutputKey;

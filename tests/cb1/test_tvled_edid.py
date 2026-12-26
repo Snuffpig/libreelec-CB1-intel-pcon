@@ -39,15 +39,23 @@ class TVLedEdidRecovery(unittest.TestCase):
                                 setup.index("m_dvSelection = SelectedDVOutput("))
                 self.assertIn("TrackTVLedEdid(TVLedEdidOwner(", prepare)
                 self.assertIn("m_tvLedEdidRecovery.FirstPresented(", present)
-                self.assertIn("if (presented && m_dvActivating", present)
+                self.assertIn("if (presented && (m_dvActivating || m_tvLedEdidRecovery.NeedsFirstFrame())", present)
                 self.assertLess(recover.index("PollRejectedDVSurface()"), recover.index("PollTVLedEdid()"))
                 self.assertLess(recover.index("PollTVLedEdid()"), recover.index("EndDVBridge()"))
                 self.assertIn("superseded = !current;", recover)
                 self.assertIn("drm->DVActivationFailures() == 1", recover)
-                self.assertIn("m_tvLedEdidRecovery.Stop();", stop)
+                self.assertIn("m_tvLedEdidRecovery.Stop(m_dvState.Captured() && m_dvBridge && !m_dvBridge->PlayerLed());", stop)
+                self.assertIn("m_tvLedEdidRecovery.CancelStopCheck();", setup)
+                loop = body(source, f"void C{name}::PresentRender(")
+                self.assertIn("RefreshVideoSink(!m_dvStopPending && !m_dvOrdinaryFrame && !m_dvState.Captured()", loop)
+                egl = (TREE / "xbmc/windowing/gbm/WinSystemGbmEGLContext.cpp").read_text()
+                poll = body(egl, "bool CWinSystemGbmEGLContext::RefreshVideoSink(")
+                self.assertIn("canCheckStop && CheckStoppedTVLedLink()", poll)
+                self.assertIn("RefreshDisplayInfoForVideo()", poll)
                 admission = body(source, f"bool C{name}::WaitForCommittedTVLedEdid(")
                 self.assertIn("GetVideoProcessingGeneration()", admission)
                 self.assertIn("BeginHandoff(owner,", admission)
+                self.assertLess(admission.index("DeferStaleHandoff("), admission.index("!m_tvLedEdidRecovery.Matches(owner)"))
                 self.assertIn("player->IsPausedPlayback()", admission)
                 self.assertLess(admission.index("UpdatePause(owner,"), admission.index("PollTVLedEdid()"))
                 self.assertIn("m_dvSelection.route != DVBRIDGE::OutputRoute::NativeDV", admission)
@@ -55,3 +63,151 @@ class TVLedEdidRecovery(unittest.TestCase):
         refresh = body(source, "bool CWinSystemGbm::RefreshDisplayInfoForVideo(")
         self.assertIn("m_publishedEdidBlob != UINT64_MAX && !publishedBlob", refresh)
         self.assertLess(refresh.index("PublishedLoss("), refresh.index("m_displayEdid ="))
+
+    def test_paused_tvled_follows_the_presented_page_across_two_edid_losses(self):
+        for name in ('WinSystemGbmGLContext', 'WinSystemGbmGLESContext'):
+            with self.subTest(backend=name), tempfile.TemporaryDirectory() as tmp:
+                source = (TREE / "xbmc/windowing/gbm" / f"{name}.cpp").read_text()
+                present = body(source, f"void C{name}::PresentFrame(")
+                start = present.index("if (presented && (m_dvActivating || m_tvLedEdidRecovery.NeedsFirstFrame())")
+                accepted = present[start:present.index(';', start) + 1]
+                gate = body(source, f"bool C{name}::WaitForCommittedTVLedEdid(")
+                changed = body(gate, "if (result == Recovery::Result::Failed && !handoff")
+                program = r'''
+#include "windowing/gbm/TVLedEdidRecovery.h"
+#include <cassert>
+#include <optional>
+using Recovery = KODI::WINDOWING::GBM::CTVLedEdidRecovery;
+namespace DVBRIDGE {
+enum class OutputRoute { NativeDV, PlayerLed };
+uint64_t DiagnosticNowMs() { return 1000; }
+}
+int main()
+{
+  Recovery m_tvLedEdidRecovery;
+  auto& link = m_tvLedEdidRecovery;
+  const Recovery::Owner first{3,5,7}, current{3,5,8};
+  const std::vector<uint8_t> good{1,2}, other{3,4};
+  link.Track(first,534,30,good,100);
+  link.FirstPresented(first,110);
+  link.Track(current,534,30,good,900);
+  const bool m_dvActivating = false;
+  struct { DVBRIDGE::OutputRoute route; } m_dvSelection{DVBRIDGE::OutputRoute::NativeDV};
+  auto flip = [&](Recovery::Owner page, bool presented) {
+    struct { struct { uint64_t stream; } identity; uint64_t selectionRevision, informationGeneration; }
+      submitted{{page.stream},page.policy,page.generation};
+    ACCEPTED
+  };
+  flip(first,true);
+  flip(current,false);
+  assert(!link.UpdatePause(current,true,950));
+  flip(current,true);
+  for (uint64_t loss : {100000,133650})
+  {
+    assert(link.PublishedLoss(534,good,loss));
+    assert(!link.BeginHandoff(current,loss+33));
+    assert(link.UpdatePause(current,true,loss+45));
+    assert(link.Inspect(534,0,{},false,loss+46)==Recovery::Result::Waiting);
+    const uint64_t delay = loss == 100000 ? 492 : 3004;
+    assert(link.Inspect(534,31,good,true,loss+delay)==Recovery::Result::Ready);
+    link.Finish();
+  }
+  assert(link.UpdatePause(current,true,140000));
+  assert(link.Inspect(534,32,other,true,140500)==Recovery::Result::Failed);
+  link.Finish();
+  bool m_dvEndPending = false;
+  std::optional<int> m_dvConfiguredOutput{1};
+  auto reject = [&]() CHANGED;
+  assert(reject() && m_dvEndPending && !m_dvConfiguredOutput && !link.Matches(current));
+  link.Track(current,534,32,other,141000);
+  assert(!link.UpdatePause(current,true,141010));
+  link.FirstPresented(current,141020);
+  assert(link.PublishedLoss(534,other,150000));
+}
+'''.replace('ACCEPTED', accepted).replace('CHANGED', changed)
+                binary = Path(tmp) / 'standby'
+                subprocess.run(['c++', '-std=c++20', '-Wall', '-Wextra', '-Werror',
+                                '-I', str(TREE / 'xbmc'), '-x', 'c++', '-', '-o', str(binary)],
+                               input=program, text=True, check=True)
+                subprocess.run([binary], check=True)
+
+    def test_seek_during_edid_read_never_admits_the_stale_picture(self):
+        for name in ('WinSystemGbmGLContext', 'WinSystemGbmGLESContext'):
+            with self.subTest(backend=name), tempfile.TemporaryDirectory() as tmp:
+                source = (TREE / "xbmc/windowing/gbm" / f"{name}.cpp").read_text()
+                gate = body(source, f"bool C{name}::WaitForCommittedTVLedEdid(")
+                start = gate.index('const auto result = PollTVLedEdid();')
+                end = gate.index('if (result == Recovery::Result::Waiting)', start)
+                program = r'''
+#include <cassert>
+struct Recovery {
+  enum class Result { Waiting, Ready, Failed };
+  struct Owner {int generation;bool operator==(const Owner&) const=default;};
+  bool finished{};
+  void Finish(){finished=true;}
+} m_tvLedEdidRecovery;
+struct Cache {int generation=1;int GetVideoProcessingGeneration(){return generation;}} cache;
+struct CServiceBroker {static Cache& GetDataCacheCore(){return cache;}};
+Recovery::Owner TVLedEdidOwner(int picture){return {picture};}
+bool defer(bool handoff, Recovery::Result reply){
+  const int picture=cache.generation;
+  const auto owner=TVLedEdidOwner(picture);
+  auto PollTVLedEdid=[&](){++cache.generation;return reply;};
+  CHECK
+  assert(false);
+  return false;
+}
+int main(){
+  using Result=Recovery::Result;
+  assert(defer(true, Result::Waiting) && !m_tvLedEdidRecovery.finished);
+  assert(defer(true, Result::Ready) && !m_tvLedEdidRecovery.finished);
+  assert(!defer(true, Result::Failed) && m_tvLedEdidRecovery.finished);
+  m_tvLedEdidRecovery.finished=false;
+  assert(!defer(false, Result::Waiting) && m_tvLedEdidRecovery.finished);
+}
+'''.replace('CHECK', gate[start:end])
+                binary = Path(tmp) / 'poll'
+                subprocess.run(['c++', '-std=c++20', '-x', 'c++', '-', '-o', str(binary)],
+                               input=program, text=True, check=True)
+                subprocess.run([binary], check=True)
+
+    def test_stop_probe_requires_a_confirmed_disconnection(self):
+        src = (TREE / "xbmc/windowing/gbm/drm/DRMConnector.cpp").read_text()
+        method = body(src, 'bool CDRMConnector::ReprobeIfDisconnected(')
+        program = r'''
+#include <cassert>
+#include <memory>
+enum { DRM_MODE_CONNECTED, DRM_MODE_DISCONNECTED, DRM_MODE_UNKNOWNCONNECTION };
+struct drmModeConnector { int connection; };
+using DrmModeConnectorDeleter = std::default_delete<drmModeConnector>;
+int status, finalStatus, probes;
+drmModeConnector* drmModeGetConnectorCurrent(int, int id) {
+  assert(id==534);
+  return status < 0 ? nullptr : new drmModeConnector{status};
+}
+drmModeConnector* drmModeGetConnector(int, int id) {
+  assert(id==534); ++probes;
+  return finalStatus < 0 ? nullptr : new drmModeConnector{finalStatus};
+}
+constexpr int LOGINFO=0;
+struct CLog { template<class... T> static void Log(T...) {} };
+struct CDRMConnector {
+  int m_fd=10;
+  int GetId() const { return 534; }
+  bool ReprobeIfDisconnected() const METHOD
+};
+int main(){
+  CDRMConnector c;
+  status=DRM_MODE_CONNECTED;assert(!c.ReprobeIfDisconnected());
+  status=DRM_MODE_UNKNOWNCONNECTION;assert(!c.ReprobeIfDisconnected());
+  status=-1;assert(!c.ReprobeIfDisconnected() && probes==0);
+  status=DRM_MODE_DISCONNECTED;
+  finalStatus=DRM_MODE_DISCONNECTED;assert(!c.ReprobeIfDisconnected() && probes==1);
+  finalStatus=-1;assert(!c.ReprobeIfDisconnected() && probes==2);
+  finalStatus=DRM_MODE_CONNECTED;assert(c.ReprobeIfDisconnected() && probes==3);
+}'''.replace('METHOD', method)
+        with tempfile.TemporaryDirectory() as tmp:
+            binary = Path(tmp) / 'probe'
+            subprocess.run(['c++', '-std=c++20', '-x', 'c++', '-', '-o', str(binary)],
+                           input=program, text=True, check=True)
+            subprocess.run([binary], check=True)

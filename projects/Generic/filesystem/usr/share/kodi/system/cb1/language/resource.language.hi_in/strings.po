@@ -803,6 +803,14 @@ msgctxt "#41267"
 msgid "Neutralize dialogue normalization in supported DTS and DTS-HD passthrough streams."
 msgstr "समर्थित DTS और DTS-HD पासथ्रू स्ट्रीम में संवाद सामान्यीकरण निष्प्रभावी करें।"
 
+msgctxt "#41268"
+msgid "Disable dialogue normalization for Dolby Digital Plus Atmos (experimental)"
+msgstr "Dolby Digital Plus Atmos के लिए संवाद सामान्यीकरण बंद करें (प्रायोगिक)"
+
+msgctxt "#41269"
+msgid "Neutralize dialogue normalization for the Atmos presentation in supported Dolby Digital Plus passthrough streams."
+msgstr "समर्थित Dolby Digital Plus पासथ्रू स्ट्रीम में Atmos प्रस्तुति का संवाद सामान्यीकरण निष्प्रभावी करें।"
+
 msgctxt "#41270"
 msgid "SDR output gamut"
 msgstr "SDR आउटपुट रंग विस्तार"
@@ -1589,7 +1597,7 @@ msgstr "संतृप्ति मैपिंग"
 
 msgctxt "#41705"
 msgid "Scanout container"
-msgstr "स्कैनआउट कंटेनर"
+msgstr "GPU बफ़र प्रारूप"
 
 msgctxt "#41706"
 msgid "Sent codec"
@@ -1795,6 +1803,130 @@ msgctxt "#41756"
 msgid "Grayscale"
 msgstr "धूसर रंग"
 
+msgctxt "#41757"
+msgid "Requested"
+msgstr "अनुरोधित"
+
+msgctxt "#41758"
+msgid "Active"
+msgstr "सक्रिय"
+
+msgctxt "#41760"
+msgid "Auto · 10-bit preferred"
+msgstr "ऑटो · 10 बिट को प्राथमिकता"
+
+msgctxt "#41761"
+msgid "Useful bits"
+msgstr "प्रभावी बिट"
+
+msgctxt "#41762"
+msgid "Left eye"
+msgstr "बाईं आँख"
+
+msgctxt "#41763"
+msgid "Right eye"
+msgstr "दाईं आँख"
+
+msgctxt "#41764"
+msgid "Connection"
+msgstr "कनेक्शन"
+
+msgctxt "#41765"
+msgid "Dolby Vision precision"
+msgstr "Dolby Vision · सटीकता"
+
+msgctxt "#41766"
+msgid "Dolby Vision P20 · Unsupported format"
+msgstr "Dolby Vision P20 · प्रारूप समर्थित नहीं है"
+
+msgctxt "#41770"
+msgid "Video Analyzer"
+msgstr "वीडियो विश्लेषण"
+
+msgctxt "#41771"
+msgid "Overview"
+msgstr "सारांश"
+
+msgctxt "#41772"
+msgid "Histogram"
+msgstr "हिस्टोग्राम"
+
+msgctxt "#41773"
+msgid "Luminance"
+msgstr "दीप्ति"
+
+msgctxt "#41774"
+msgid "Waveform"
+msgstr "तरंगरूप"
+
+msgctxt "#41775"
+msgid "Player Info"
+msgstr "प्लेयर जानकारी"
+
+msgctxt "#41776"
+msgid "Chromaticity"
+msgstr "वर्णता"
+
+msgctxt "#41777"
+msgid "Peak"
+msgstr "शिखर"
+
+msgctxt "#41778"
+msgid "Mean"
+msgstr "औसत"
+
+msgctxt "#41779"
+msgid "Frame peak"
+msgstr "फ़्रेम शिखर"
+
+msgctxt "#41780"
+msgid "Luma"
+msgstr "लूमा"
+
+msgctxt "#41781"
+msgid "Input only"
+msgstr "केवल इनपुट"
+
+msgctxt "#41782"
+msgid "Waiting for signal measurements"
+msgstr "माप की प्रतीक्षा है"
+
+msgctxt "#41783"
+msgid "Highlight clipping"
+msgstr "उजाले का कटाव"
+
+msgctxt "#41784"
+msgid "Shadow clipping"
+msgstr "छाया का कटाव"
+
+msgctxt "#41785"
+msgid "Live"
+msgstr "लाइव"
+
+msgctxt "#41786"
+msgid "Freeze"
+msgstr "स्थिर करें"
+
+msgctxt "#41787"
+msgid "RGB Overlay"
+msgstr "RGB ओवरले"
+
+msgctxt "#41788"
+msgid "RGB Parade"
+msgstr "RGB परेड"
+
+msgctxt "#41789"
+msgid "Now"
+msgstr "अभी"
+
+msgctxt "#41790"
+msgid "Analysis unavailable"
+msgstr "विश्लेषण उपलब्ध नहीं"
+
+msgctxt "#41791"
+msgid "No matching measurement"
+msgstr "कोई मेल खाता माप नहीं"
+
 msgctxt "#42656"
 msgid "SDR Native"
 msgstr "SDR मूल"
@@ -1812,8 +1944,8 @@ msgid "GPU load"
 msgstr "GPU का लोड"
 
 msgctxt "#43852"
-msgid "Video output formats"
-msgstr "वीडियो आउटपुट फ़ॉर्मैट"
+msgid "HDMI formats by circuit"
+msgstr "हर प्रोसेसिंग पथ के लिए HDMI फ़ॉर्मैट"
 
 msgctxt "#43857"
 msgid "Dolby Vision Master Reference format"
@@ -1826,3 +1958,31 @@ msgstr "Kodi मेन्यू आउटपुट"
 msgctxt "#43921"
 msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
 msgstr "Dolby Vision LLDV 4:2:2 12-बिट (प्रायोगिक)"
+
+msgctxt "#43877"
+msgid "TV profile"
+msgstr "TV प्रोफ़ाइल"
+
+msgctxt "#43880"
+msgid "Peak luminance (nits)"
+msgstr "चरम दीप्ति (nits)"
+
+msgctxt "#43881"
+msgid "Black level (nits)"
+msgstr "काला स्तर (nits)"
+
+msgctxt "#43882"
+msgid "Target gamut"
+msgstr "TV रंग विस्तार"
+
+msgctxt "#43883"
+msgid "Not configured"
+msgstr "सेट नहीं"
+
+msgctxt "#43884"
+msgid "Edit TV profile"
+msgstr "TV प्रोफ़ाइल कॉन्फ़िगर करें"
+
+msgctxt "#43923"
+msgid "Display EDID"
+msgstr "Dolby Vision EDID"

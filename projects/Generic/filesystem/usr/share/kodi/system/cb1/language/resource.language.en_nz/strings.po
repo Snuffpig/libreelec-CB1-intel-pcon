@@ -803,6 +803,14 @@ msgctxt "#41267"
 msgid "Neutralize dialogue normalization in supported DTS and DTS-HD passthrough streams."
 msgstr "Neutralise dialogue normalisation in supported DTS and DTS-HD passthrough streams."
 
+msgctxt "#41268"
+msgid "Disable dialogue normalization for Dolby Digital Plus Atmos (experimental)"
+msgstr "Disable dialogue normalisation for Dolby Digital Plus Atmos (experimental)"
+
+msgctxt "#41269"
+msgid "Neutralize dialogue normalization for the Atmos presentation in supported Dolby Digital Plus passthrough streams."
+msgstr "Neutralise dialogue normalisation for the Atmos presentation in supported Dolby Digital Plus passthrough streams."
+
 msgctxt "#41270"
 msgid "SDR output gamut"
 msgstr "SDR output gamut"
@@ -1795,6 +1803,130 @@ msgctxt "#41756"
 msgid "Grayscale"
 msgstr "Grayscale"
 
+msgctxt "#41757"
+msgid "Requested"
+msgstr "Requested"
+
+msgctxt "#41758"
+msgid "Active"
+msgstr "Active"
+
+msgctxt "#41760"
+msgid "Auto · 10-bit preferred"
+msgstr "Auto · 10-bit preferred"
+
+msgctxt "#41761"
+msgid "Useful bits"
+msgstr "Useful bits"
+
+msgctxt "#41762"
+msgid "Left eye"
+msgstr "Left eye"
+
+msgctxt "#41763"
+msgid "Right eye"
+msgstr "Right eye"
+
+msgctxt "#41764"
+msgid "Connection"
+msgstr "Connection"
+
+msgctxt "#41765"
+msgid "Dolby Vision precision"
+msgstr "Dolby Vision precision"
+
+msgctxt "#41766"
+msgid "Dolby Vision P20 · Unsupported format"
+msgstr "Dolby Vision P20 · Unsupported format"
+
+msgctxt "#41770"
+msgid "Video Analyzer"
+msgstr "Video Analyzer"
+
+msgctxt "#41771"
+msgid "Overview"
+msgstr "Overview"
+
+msgctxt "#41772"
+msgid "Histogram"
+msgstr "Histogram"
+
+msgctxt "#41773"
+msgid "Luminance"
+msgstr "Luminance"
+
+msgctxt "#41774"
+msgid "Waveform"
+msgstr "Waveform"
+
+msgctxt "#41775"
+msgid "Player Info"
+msgstr "Player Info"
+
+msgctxt "#41776"
+msgid "Chromaticity"
+msgstr "Chromaticity"
+
+msgctxt "#41777"
+msgid "Peak"
+msgstr "Peak"
+
+msgctxt "#41778"
+msgid "Mean"
+msgstr "Mean"
+
+msgctxt "#41779"
+msgid "Frame peak"
+msgstr "Frame peak"
+
+msgctxt "#41780"
+msgid "Luma"
+msgstr "Luma"
+
+msgctxt "#41781"
+msgid "Input only"
+msgstr "Input only"
+
+msgctxt "#41782"
+msgid "Waiting for signal measurements"
+msgstr "Waiting for signal measurements"
+
+msgctxt "#41783"
+msgid "Highlight clipping"
+msgstr "Highlight clipping"
+
+msgctxt "#41784"
+msgid "Shadow clipping"
+msgstr "Shadow clipping"
+
+msgctxt "#41785"
+msgid "Live"
+msgstr "Live"
+
+msgctxt "#41786"
+msgid "Freeze"
+msgstr "Freeze"
+
+msgctxt "#41787"
+msgid "RGB Overlay"
+msgstr "RGB Overlay"
+
+msgctxt "#41788"
+msgid "RGB Parade"
+msgstr "RGB Parade"
+
+msgctxt "#41789"
+msgid "Now"
+msgstr "Now"
+
+msgctxt "#41790"
+msgid "Analysis unavailable"
+msgstr "Analysis unavailable"
+
+msgctxt "#41791"
+msgid "No matching measurement"
+msgstr "No matching measurement"
+
 msgctxt "#42656"
 msgid "SDR Native"
 msgstr "SDR Native"
@@ -1812,8 +1944,8 @@ msgid "GPU load"
 msgstr "GPU load"
 
 msgctxt "#43852"
-msgid "Video output formats"
-msgstr "Video output formats"
+msgid "HDMI formats by circuit"
+msgstr "HDMI formats by circuit"
 
 msgctxt "#43857"
 msgid "Dolby Vision Master Reference format"
@@ -1826,3 +1958,31 @@ msgstr "Kodi menu output"
 msgctxt "#43921"
 msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
 msgstr "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
+
+msgctxt "#43877"
+msgid "TV profile"
+msgstr "TV profile"
+
+msgctxt "#43880"
+msgid "Peak luminance (nits)"
+msgstr "Peak luminance (nits)"
+
+msgctxt "#43881"
+msgid "Black level (nits)"
+msgstr "Black level (nits)"
+
+msgctxt "#43882"
+msgid "Target gamut"
+msgstr "TV colour gamut"
+
+msgctxt "#43883"
+msgid "Not configured"
+msgstr "Unset"
+
+msgctxt "#43884"
+msgid "Edit TV profile"
+msgstr "Configure TV profile"
+
+msgctxt "#43923"
+msgid "Display EDID"
+msgstr "Dolby Vision EDID"

@@ -807,6 +807,14 @@ msgctxt "#41267"
 msgid "Neutralize dialogue normalization in supported DTS and DTS-HD passthrough streams."
 msgstr "Semlegesíti a dialógusnormalizálást a támogatott, közvetlenül továbbított DTS és DTS-HD adatfolyamokban."
 
+msgctxt "#41268"
+msgid "Disable dialogue normalization for Dolby Digital Plus Atmos (experimental)"
+msgstr "Dialógusnormalizálás kikapcsolása Dolby Digital Plus Atmos esetén (kísérleti)"
+
+msgctxt "#41269"
+msgid "Neutralize dialogue normalization for the Atmos presentation in supported Dolby Digital Plus passthrough streams."
+msgstr "Semlegesíti az Atmos-prezentáció dialógusnormalizálását a támogatott, közvetlenül továbbított Dolby Digital Plus adatfolyamokban."
+
 msgctxt "#41270"
 msgid "SDR output gamut"
 msgstr "SDR-kimenet színgamutja"
@@ -1593,7 +1601,7 @@ msgstr "Telítettség-leképezés"
 
 msgctxt "#41705"
 msgid "Scanout container"
-msgstr "Kimeneti konténer"
+msgstr "GPU-pufferformátum"
 
 msgctxt "#41706"
 msgid "Sent codec"
@@ -1799,6 +1807,130 @@ msgctxt "#41756"
 msgid "Grayscale"
 msgstr "Szürkeárnyalatos"
 
+msgctxt "#41757"
+msgid "Requested"
+msgstr "Kért"
+
+msgctxt "#41758"
+msgid "Active"
+msgstr "Aktív"
+
+msgctxt "#41760"
+msgid "Auto · 10-bit preferred"
+msgstr "Auto · előnyben a 10 bit"
+
+msgctxt "#41761"
+msgid "Useful bits"
+msgstr "Hasznos bitek"
+
+msgctxt "#41762"
+msgid "Left eye"
+msgstr "Bal szem"
+
+msgctxt "#41763"
+msgid "Right eye"
+msgstr "Jobb szem"
+
+msgctxt "#41764"
+msgid "Connection"
+msgstr "Kapcsolat"
+
+msgctxt "#41765"
+msgid "Dolby Vision precision"
+msgstr "Dolby Vision · Pontosság"
+
+msgctxt "#41766"
+msgid "Dolby Vision P20 · Unsupported format"
+msgstr "Dolby Vision P20 · Nem támogatott formátum"
+
+msgctxt "#41770"
+msgid "Video Analyzer"
+msgstr "Videoelemző"
+
+msgctxt "#41771"
+msgid "Overview"
+msgstr "Áttekintés"
+
+msgctxt "#41772"
+msgid "Histogram"
+msgstr "Hisztogram"
+
+msgctxt "#41773"
+msgid "Luminance"
+msgstr "Fénysűrűség"
+
+msgctxt "#41774"
+msgid "Waveform"
+msgstr "Hullámforma"
+
+msgctxt "#41775"
+msgid "Player Info"
+msgstr "Lejátszási adatok"
+
+msgctxt "#41776"
+msgid "Chromaticity"
+msgstr "Színesség"
+
+msgctxt "#41777"
+msgid "Peak"
+msgstr "Csúcs"
+
+msgctxt "#41778"
+msgid "Mean"
+msgstr "Átlag"
+
+msgctxt "#41779"
+msgid "Frame peak"
+msgstr "Képkocka csúcsa"
+
+msgctxt "#41780"
+msgid "Luma"
+msgstr "Luma"
+
+msgctxt "#41781"
+msgid "Input only"
+msgstr "Csak bemenet"
+
+msgctxt "#41782"
+msgid "Waiting for signal measurements"
+msgstr "Várakozás a mérésekre"
+
+msgctxt "#41783"
+msgid "Highlight clipping"
+msgstr "Kiégett fények"
+
+msgctxt "#41784"
+msgid "Shadow clipping"
+msgstr "Bebukott árnyékok"
+
+msgctxt "#41785"
+msgid "Live"
+msgstr "Élő"
+
+msgctxt "#41786"
+msgid "Freeze"
+msgstr "Kimerevítés"
+
+msgctxt "#41787"
+msgid "RGB Overlay"
+msgstr "RGB átfedés"
+
+msgctxt "#41788"
+msgid "RGB Parade"
+msgstr "RGB-parádé"
+
+msgctxt "#41789"
+msgid "Now"
+msgstr "Most"
+
+msgctxt "#41790"
+msgid "Analysis unavailable"
+msgstr "Az elemzés nem elérhető"
+
+msgctxt "#41791"
+msgid "No matching measurement"
+msgstr "Nincs egyező mérés"
+
 msgctxt "#42656"
 msgid "SDR Native"
 msgstr "SDR Natív"
@@ -1932,24 +2064,24 @@ msgid "GPU load"
 msgstr "GPU-terhelés"
 
 msgctxt "#43852"
-msgid "Video output formats"
-msgstr "Videokimeneti formátumok"
+msgid "HDMI formats by circuit"
+msgstr "HDMI-formátumok feldolgozási módonként"
 
 msgctxt "#43857"
 msgid "Dolby Vision Master Reference format"
 msgstr "Dolby Vision Master Reference formátum"
 
 msgctxt "#43877"
-msgid "Display target"
-msgstr "Kijelző célértéke"
+msgid "TV profile"
+msgstr "TV-profil"
 
 msgctxt "#43878"
-msgid "Enter a peak from 50 to 10,000 nits and a black level from 0 to 0.5 nits."
-msgstr "Adj meg 50 és 10000 nits közötti csúcsfényességet, valamint 0 és 0.5 nits közötti feketeszintet."
+msgid "Enter a peak from 1 to 10,000 nits and a black level from 0 to 0.5 nits."
+msgstr "Adj meg 1 és 10 000 nit közötti csúcsfényerőt és 0 és 0,5 nit közötti feketeszintet."
 
 msgctxt "#43879"
-msgid "Used for Dolby Vision LLDV and HDR10 LLDV Reference."
-msgstr "A Dolby Vision LLDV és a HDR10 LLDV Reference használja."
+msgid "Shared by HDR10 LLDV Reference, Adaptive and CM4. LLDV uses the display EDID by default."
+msgstr "A HDR10 LLDV Reference, az Adaptive és a CM4 közös profilja. Az LLDV alapértelmezésben a kijelző EDID-jét használja."
 
 msgctxt "#43880"
 msgid "Peak luminance (nits)"
@@ -1968,12 +2100,12 @@ msgid "Not configured"
 msgstr "Nincs beállítva"
 
 msgctxt "#43884"
-msgid "Edit display target"
-msgstr "Kijelző célértékének szerkesztése"
+msgid "Edit TV profile"
+msgstr "TV-profil szerkesztése"
 
 msgctxt "#43885"
-msgid "Stop playback before editing the display target."
-msgstr "Állítsd le a lejátszást a kijelző célértékének szerkesztése előtt."
+msgid "Stop playback before editing the TV profile."
+msgstr "Állítsd le a lejátszást a TV-profil szerkesztése előtt."
 
 msgctxt "#43900"
 msgid "Kodi menu output"
@@ -2062,3 +2194,19 @@ msgstr "Ezen a kijelzőn és kimeneten nincs natív Dolby Vision LLDV formátum.
 msgctxt "#43921"
 msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
 msgstr "Dolby Vision LLDV 4:2:2 12 bit (kísérleti)"
+
+msgctxt "#43922"
+msgid "LLDV target"
+msgstr "LLDV-cél"
+
+msgctxt "#43923"
+msgid "Display EDID"
+msgstr "Kijelző EDID-je"
+
+msgctxt "#43924"
+msgid "Manual LLDV target requires at least 50 nits."
+msgstr "A kézi LLDV-cél legalább 50 nitet igényel."
+
+msgctxt "#43925"
+msgid "Remove the saved TV profile?"
+msgstr "Törlöd a mentett TV-profilt?"

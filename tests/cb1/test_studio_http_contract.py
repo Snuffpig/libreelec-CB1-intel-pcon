@@ -3,6 +3,15 @@ import unittest
 from test_native_video_source import TREE, body
 
 class StudioHTTP(unittest.TestCase):
+    def test_p20_hlg_receipt_does_not_make_compatibility_editable(self):
+        src = (TREE / "xbmc/network/httprequesthandler/HTTPStudioHandler.cpp").read_text()
+        video = body(src, "Json StudioVideoInfo(")
+        self.assertIn("withoutReceipt = info.profile == 20 && !output.flags && !output.stream", video)
+        self.assertIn("if (!withoutReceipt &&", video)
+        self.assertIn('input["readOnly"] = !output.flags || info.packedViews;', video)
+        self.assertIn("latest.output.flags != output.flags", video)
+        self.assertIn("latest.output.stream != output.stream", video)
+
     def test_dedicated_handler_and_auth(self):
         p=TREE/'xbmc/network/httprequesthandler/HTTPStudioHandler.cpp'
         src=p.read_text()
@@ -26,12 +35,18 @@ class StudioHTTP(unittest.TestCase):
         self.assertIn('id="videoscreen.guicalibration" type="action" label="214"', settings)
         menu = body(native, 'void ShowOutputFormats()')
         self.assertIn('ShowDisplayTarget(*dialog, snapshot)', menu)
-        self.assertIn('SettingsRequest', body(native, 'void ShowDisplayTarget('))
+        profile = body(native, 'void ShowDisplayTarget(')
+        self.assertIn('SettingsRequest', profile)
+        self.assertIn('StudioJson::array({peak, black, gamut, manual})', profile)
+        self.assertIn('ShowDisplayTarget(*dialog, snapshot)', body(native, 'void CDVPlaybackModes::OnSettingAction('))
+        self.assertIn('{"dvbridge.displaytargetlldv", useTVProfileForLldv}', native)
         studio = (TREE/'system/cb1-studio/studio.js').read_text()
         self.assertIn("api('settingsApply',{id:row.id,value,expected:row.value,context:snapshot.context})", studio)
         html = (TREE/'system/cb1-studio/index.html').read_text()
         display = html.split('<section id="display"', 1)[1].split('</section>', 1)[0]
         self.assertIn('id="display-target"', display)
+        self.assertIn('Number($(\'display-target-gamut\').value),manual]', studio)
+        self.assertIn("row.value||['',0,2,false]", studio)
         self.assertNotIn('id="open-video-calibration"', display)
         handler = (TREE/'xbmc/network/httprequesthandler/HTTPStudioHandler.cpp').read_text()
         self.assertNotIn('openVideoCalibration', handler)

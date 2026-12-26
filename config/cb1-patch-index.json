@@ -2686,5 +2686,194 @@
       "drivers/gpu/drm/i915/display/intel_display_types.h": "Store the multi-value guard.",
       "drivers/gpu/drm/i915/display/intel_hdmi.c": "Advertise and validate packed HDR10 HDMI output."
     }
+  },
+  "projects/Generic/patches/linux/linux-9997-native-ycbcr-precision.patch": {
+    "owner": "keep neutral colours neutral in native HDMI YCbCr.",
+    "files": {
+      "drivers/gpu/drm/i915/display/intel_color.c": "Balance quantized Cr/Y/Cb rows for explicitly requested YCbCr.",
+      "drivers/gpu/drm/i915/display/intel_display_types.h": "Track the native HDMI colour transform in the atomic state.",
+      "drivers/gpu/drm/i915/display/intel_hdmi.c": "Select the transform only for native 4:4:4.",
+      "drivers/gpu/drm/amd/display/dc/dc_stream.h": "Track ownership of the native HDMI matrix per stream.",
+      "drivers/gpu/drm/amd/display/dc/core/dc_resource.c": "Rebuild the colour state when matrix ownership changes.",
+      "drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c": "Scope the output CSC to explicit HDMI YCbCr streams.",
+      "drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_color.c": "Apply balanced limited-range coefficients at the stream depth."
+    }
+  },
+  "packages/graphics/nvidia-open-kernel-modules/patches/nvidia-open-kernel-modules-9024-native-ycbcr-precision.patch": {
+    "owner": "preserve neutral grays in native HDMI output CSC.",
+    "files": {
+      "src/nvidia-modeset/include/nvkms-types.h": "Remember native YCbCr selection for the current head.",
+      "src/nvidia-modeset/src/nvkms-modeset.c": "Derive ownership from the proposed modeset.",
+      "src/nvidia-modeset/src/nvkms-evo3.c": "Keep chroma row sums zero on programmable OCSC1 engines."
+    }
+  },
+  "packages/graphics/nvidia-pascal-modeset/patches/nvidia-pascal-modeset-9019-native-ycbcr-precision.patch": {
+    "owner": "preserve neutral grays in native HDMI output CSC.",
+    "files": {
+      "src/nvidia-modeset/include/nvkms-types.h": "Remember native YCbCr selection for the current head.",
+      "src/nvidia-modeset/src/nvkms-modeset.c": "Derive ownership from the proposed modeset.",
+      "src/nvidia-modeset/src/nvkms-evo3.c": "Keep chroma row sums zero on programmable OCSC1 engines."
+    }
+  },
+  "packages/graphics/nvidia-pascal-modeset/patches/nvidia-pascal-modeset-9020-dolby-sdr-exit.patch": {
+    "owner": "Explicitly retire modern Dolby HDMI signaling on return to SDR.",
+    "files": {
+      "src/common/inc/nvkms-dv-vsif.h": "Recognize CB1 Dolby ownership and specify the neutral SDR VSIF.",
+      "src/nvidia-modeset/include/nvkms-types.h": "Keep the previous Dolby packet owner on the display across head restarts.",
+      "src/nvidia-modeset/src/nvkms-dpy.c": "Retire the display state on disconnect.",
+      "src/nvidia-modeset/src/nvkms-hdmi.c": "Send the SDR VSIF through native packet transport without displacing other formats."
+    }
+  },
+  "projects/Generic/patches/linux/linux-9998-hdr-auto-ycbcr.patch": {
+    "owner": "preserve BT.2020 codes when deep HDMI Auto negotiates YCbCr.",
+    "files": {
+      "drivers/gpu/drm/i915/display/intel_color.c": "Use the balanced matrix for signalled BT.2020 YCbCr 4:2:0.",
+      "drivers/gpu/drm/i915/display/intel_hdmi.c": "Resolve matrix ownership after HDMI link negotiation.",
+      "drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c": "Select the depth-correct transform for 12-bit Auto PQ on HDMI.",
+      "drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_color.c": "Include subsampled Auto output in the HDMI stream transform."
+    }
+  },
+  "packages/graphics/nvidia-open-kernel-modules/patches/nvidia-open-kernel-modules-9025-lldv-ycbcr.patch": {
+    "owner": "select the balanced NVIDIA output CSC on native LLDV and HDR Auto.",
+    "files": {
+      "kernel-open/nvidia-drm/nvidia-drm-connector.c": "Re-evaluate Auto CSC on transfer changes, including metadata-only flips.",
+      "src/nvidia-modeset/include/nvkms-modeset-types.h": "Keep Auto PQ eligibility in the proposed head state.",
+      "src/nvidia-modeset/src/nvkms-modeset.c": "Select native CSC for validated HDMI YCbCr signals only."
+    }
+  },
+  "packages/graphics/nvidia-open-kernel-modules/patches/nvidia-open-kernel-modules-9026-dolby-sdr-exit.patch": {
+    "owner": "Explicitly retire modern Dolby HDMI signaling on return to SDR.",
+    "files": {
+      "src/common/inc/nvkms-dv-vsif.h": "Recognize CB1 Dolby ownership and specify the neutral SDR VSIF.",
+      "src/nvidia-modeset/include/nvkms-types.h": "Keep the previous Dolby packet owner on the display across head restarts.",
+      "src/nvidia-modeset/src/nvkms-dpy.c": "Retire the display state on disconnect.",
+      "src/nvidia-modeset/src/nvkms-hdmi.c": "Send the SDR VSIF through native packet transport without displacing other formats."
+    }
+  },
+  "packages/graphics/nvidia-open-kernel-modules/patches/620.73.04/0001-preencoded-limited-rgb.patch": {
+    "owner": "preserve limited SDR RGB codes and signal the same range over HDMI.",
+    "files": {
+      "kernel-open/nvidia-drm/nvidia-drm-connector.c": "Check the selected RGB depth and sink quantization support.",
+      "kernel-open/nvidia-drm/nvidia-drm-drv.c": "Expose exact pre-encoded RGB formats on the SDR property.",
+      "src/common/inc/nvkms-cb1-hdr.h": "Define private limited RGB formats and bit depths.",
+      "src/nvidia-modeset/include/nvkms-types.h": "Remember pre-encoded RGB on the active head.",
+      "src/nvidia-modeset/kapi/src/nvkms-kapi.c": "Request limited HDMI quantization for pre-encoded RGB.",
+      "src/nvidia-modeset/src/nvkms-evo.c": "Keep hardware range compression off for pre-encoded RGB.",
+      "src/nvidia-modeset/src/nvkms-hdmi.c": "Require limited quantization for the selected signal.",
+      "src/nvidia-modeset/src/nvkms-modeset.c": "Set and retire the pre-encoded RGB state at modeset."
+    }
+  },
+  "packages/graphics/nvidia-pascal-modeset/patches/580.196.07/0001-preencoded-limited-rgb.patch": {
+    "owner": "preserve limited SDR RGB codes and signal the same range over HDMI.",
+    "files": {
+      "kernel-open/nvidia-drm/nvidia-drm-connector.c": "Check the selected RGB depth and sink quantization support.",
+      "kernel-open/nvidia-drm/nvidia-drm-drv.c": "Expose exact pre-encoded RGB formats on the SDR property.",
+      "src/common/inc/nvkms-cb1-vsif.h": "Define private limited RGB formats and bit depths.",
+      "src/nvidia-modeset/include/nvkms-types.h": "Remember pre-encoded RGB on the active head.",
+      "src/nvidia-modeset/kapi/src/nvkms-kapi.c": "Request limited HDMI quantization for pre-encoded RGB.",
+      "src/nvidia-modeset/src/nvkms-evo.c": "Keep hardware range compression off for pre-encoded RGB.",
+      "src/nvidia-modeset/src/nvkms-modeset.c": "Set and retire the pre-encoded RGB state at modeset."
+    }
+  },
+  "projects/Generic/patches/linux/7.4-rc4/0001-drm-i915-hdr10-xv36.patch": {
+    "owner": "admit direct 12-bit YCbCr 4:4:4 scanout for explicit HDR10 output on Intel HDMI.",
+    "files": {
+      "drivers/gpu/drm/i915/display/intel_atomic.c": "Accept the exact XV36 selector on HDMI only.",
+      "drivers/gpu/drm/i915/display/intel_color.c": "Bypass the output matrix for pre-encoded YCbCr samples.",
+      "drivers/gpu/drm/i915/display/intel_display.c": "Check plane ownership and prevent fastsets from reusing a different layout.",
+      "drivers/gpu/drm/i915/display/intel_display_types.h": "Track the dedicated 12-bit YCbCr transport per pipe.",
+      "drivers/gpu/drm/i915/display/intel_hdmi.c": "Require explicit HDR10, 36-bit sink support and sufficient HDMI bandwidth.",
+      "drivers/gpu/drm/i915/display/skl_universal_plane.c": "Preserve the three original words on an unscaled XV36 plane."
+    }
+  },
+  "projects/Generic/patches/linux/7.4-rc4/0002-drm-amd-hdr10-ab48.patch": {
+    "owner": "guard pre-encoded 12-bit HDR10 4:4:4 on AMD DCN HDMI.",
+    "files": {
+      "drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.c": "Treat the 12-bit YCbCr carrier as opaque on both modesets and flips.",
+      "drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_color.c": "Use identity output coefficients when the HDMI samples are already encoded.",
+      "drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c": "Request native HDMI 4:4:4 at exactly 12 bpc and disable dithering for this carrier.",
+      "drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_dv.c": "Check DCN, sink depth, the single unscaled neutral plane and the final link.",
+      "drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_dv.h": "Name the explicit HDMI 4:4:4 12-bit mode.",
+      "drivers/gpu/drm/amd/display/dc/dc_stream.h": "Track pre-encoded HDMI samples separately from native CSC selection."
+    }
+  },
+  "packages/graphics/nvidia-open-kernel-modules/patches/620.73.04/0002-drm-nvidia-hdr10-ab48.patch": {
+    "owner": "guard pre-encoded 12-bit HDR10 4:4:4 on NVIDIA R620 HDMI.",
+    "files": {
+      "kernel-open/nvidia-drm/nvidia-drm-connector.c": "Check an unscaled AB48 plane and require 12 bpc, 4:4:4 and neutral color controls.",
+      "kernel-open/nvidia-drm/nvidia-drm-drv.c": "Advertise the explicit AB48 carrier through the R620 connector property.",
+      "kernel-open/nvidia-drm/nvidia-drm-modeset.c": "Recheck the carrier on plane flips and retire its state on disable.",
+      "src/nvidia-modeset/include/nvkms-types.h": "Track pre-encoded Cr/Y/Cb separately from RGB on each head.",
+      "src/nvidia-modeset/kapi/src/nvkms-kapi.c": "Prevent reduced-depth retries of explicit 12-bit 4:4:4 requests.",
+      "src/nvidia-modeset/src/nvkms-evo3.c": "Bypass output color conversion and preserve the full code domain on pre-encoded surfaces.",
+      "src/nvidia-modeset/src/nvkms-hdmi.c": "Require 36-bit EDID support and validate the final 4:4:4 12-bit HDMI encoding.",
+      "src/nvidia-modeset/src/nvkms-modeset.c": "Select the pre-encoded YCbCr path only for the AB48 contract."
+    }
+  },
+  "projects/Generic/patches/linux/7.4-rc4/0003-drm-cb1-output-state.patch": {
+    "owner": "Report the active display signal separately from Kodi output requests.",
+    "files": {
+      "drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm.h": "Store the output property on the correct connector.",
+      "drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c": "Report the active DC stream and final encoder packets without waking the link.",
+      "drivers/gpu/drm/i915/display/intel_atomic.c": "Expose the active pipe or its verified HDMI readback.",
+      "drivers/gpu/drm/i915/display/intel_atomic.h": "Share HDMI sampling helpers with modeset verification.",
+      "drivers/gpu/drm/i915/display/intel_display_types.h": "Store the connector property and last verified CRTC sample.",
+      "drivers/gpu/drm/i915/display/intel_dp.c": "Report the DP link without claiming downstream conversion.",
+      "drivers/gpu/drm/i915/display/intel_hdmi.c": "Register the HDMI output property.",
+      "drivers/gpu/drm/i915/display/intel_modeset_verify.c": "Reuse post-modeset InfoFrame and pipe checks on i915 and Xe.",
+      "include/drm/drm_cb1_output.h": "Define the versioned read-only output state and active commit guard."
+    }
+  },
+  "projects/Generic/patches/linux/7.4-rc4/0004-drm-i915-recheck-connected-hdmi.patch": {
+    "owner": "Check active HDMI links after in-place EDID changes on Intel.",
+    "files": {
+      "drivers/gpu/drm/i915/display/intel_ddi.c": "Retire deferred checks when link recovery has run.",
+      "drivers/gpu/drm/i915/display/intel_display_types.h": "Track the first and last deadlines on the affected encoder.",
+      "drivers/gpu/drm/i915/display/intel_hotplug.c": "Coalesce EDID events and defer SCDC checks until hardware completion."
+    }
+  },
+  "projects/Generic/patches/linux/7.4-rc4/0005-drm-i915-restore-hdmi-scrambling.patch": {
+    "owner": "Restore high-rate Intel HDMI after a receiver briefly reports reduced capabilities.",
+    "files": {
+      "drivers/gpu/drm/i915/display/intel_ddi.c": "Skip premature resets and recover an unscrambled source after hardware completion.",
+      "drivers/gpu/drm/i915/display/intel_hdmi.c": "Check the current HDMI path and TMDS limits before restoring scrambling.",
+      "drivers/gpu/drm/i915/display/intel_hdmi.h": "Expose the HDMI capability check to the hotplug handler."
+    }
+  },
+  "projects/Generic/patches/linux/7.4-rc4/0006-drm-i915-hdr10-422-legacy.patch": {
+    "owner": "Allow manual packed HDR10 on native Intel HDMI with static HDR metadata.",
+    "files": {
+      "drivers/gpu/drm/i915/display/intel_hdmi.c": "Use the HDR metadata gate for packed 4:2:2 and keep the 4:4:4 generation limits."
+    }
+  },
+  "projects/Generic/patches/linux/7.4-rc4/0007-drm-amd-hdr10-422-manual.patch": {
+    "owner": "Expose explicit HDR10 4:2:2 on native AMD HDMI independently of DV.",
+    "files": {
+      "drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_dv.c": "Attach only the exact 10-bit and 12-bit modes and Off, without changing Auto."
+    }
+  },
+  "packages/graphics/nvidia-open-kernel-modules/patches/620.73.04/0003-cb1-output-state.patch": {
+    "owner": "Report the active display signal separately from Kodi output requests.",
+    "files": {
+      "kernel-open/nvidia-drm/nvidia-drm-connector.c": "Query the active head and classify packed carriers.",
+      "kernel-open/nvidia-drm/nvidia-drm-drv.c": "Register an optional output property outside the playback policy.",
+      "kernel-open/nvidia-drm/nvidia-drm-priv.h": "Store the property on the DRM device.",
+      "src/nvidia-modeset/kapi/include/nvkms-kapi-cb1.h": "Return the active format and range alongside depth.",
+      "src/nvidia-modeset/kapi/interface/nvkms-kapi.h": "Append the KAPI callback without reordering established callbacks.",
+      "src/nvidia-modeset/kapi/src/nvkms-kapi.c": "Encode verified active display attributes as a programmed sample.",
+      "src/nvidia-modeset/src/nvkms.c": "Sample depth, colour format and range within the same active head query."
+    }
+  },
+  "packages/graphics/nvidia-pascal-modeset/patches/580.196.07/0002-cb1-output-state.patch": {
+    "owner": "Report the active display signal separately from Kodi output requests.",
+    "files": {
+      "kernel-open/nvidia-drm/nvidia-drm-connector.c": "Query the active head and classify packed carriers.",
+      "kernel-open/nvidia-drm/nvidia-drm-drv.c": "Register an optional output property outside the playback policy.",
+      "kernel-open/nvidia-drm/nvidia-drm-priv.h": "Store the property on the DRM device.",
+      "src/nvidia-modeset/kapi/include/nvkms-kapi-vsif.h": "Return the active format and range alongside depth.",
+      "src/nvidia-modeset/kapi/interface/nvkms-kapi.h": "Append the KAPI callback without reordering established callbacks.",
+      "src/nvidia-modeset/kapi/src/nvkms-kapi.c": "Encode verified active display attributes as a programmed sample.",
+      "src/nvidia-modeset/src/nvkms.c": "Sample depth, colour format and range within the same active head query."
+    }
   }
 }

@@ -54,27 +54,28 @@ Other circuit defaults and assignments are unchanged.
 
 ## TV profile
 
-Configure the display characteristics for **Adaptive HDR Mapping**, including
-the display peak in nits and the supported gamut. These
-settings are hidden when the selected mode does not use them. The peak also
-appears when a selected CM4 Auto rule needs it; that does not enable
-Adaptive processing in Reference or Master.
+Use **TV profile** in CB1 playback settings or Video output formats in Kodi, or
+the matching button in CB1 Studio's Display page. All three entry points edit
+one saved HDR display profile: peak luminance, black level and gamut.
+Changes are available when playback is stopped.
 
-P3-D65 is the default gamut. Keep it unless the display profile calls for another
-gamut. The configured peak is a processing reference, not a measurement made by
-the player.
+**HDR10 LLDV Reference**, **Adaptive HDR Mapping** (legacy), and the CM4 rules
+that require a display peak use this shared profile. The peak and black floor
+are user-entered display characteristics; they are not measured by the player.
+For HDR10 LLDV Reference, disable dynamic mapping on the display when comparing
+the player-led result.
 
-**HDR10 LLDV Reference** uses separate display calibration settings:
-manual peak brightness (50–10000 nits), OLED/LCD/projector black-level presets or
-a custom black level, and target gamut. Zero peak means not configured.
-The black presets are estimates, not measurements of the display.
-Disable the TV's dynamic tone mapping for this HDR10 output to avoid a second
-dynamic mapping stage.
+**Dolby Vision LLDV Reference** reads the target from the active display's
+Dolby Vision EDID by default. Choose **TV profile** as the LLDV target to use
+the manual calibration instead. Manual LLDV and HDR10 LLDV Reference require a
+peak of at least 50 nits. HDMI eligibility still requires valid Dolby Vision
+EDID data and a compatible driver format for native LLDV.
 
-**Dolby Vision LLDV Reference** reads the peak, black level and primaries from the
-active display's Dolby Vision EDID and sends a low-latency Dolby Vision signal.
-The LLDV format selector shows the available HDMI transport and explains any
-display or driver limitation.
+On upgrade, an existing manual display target is retained first, with its LLDV
+override preserved. Otherwise the existing HDR10 rendering calibration, or
+the legacy TV peak and gamut, becomes the shared profile. The older settings
+remain hidden for migration. HDR-to-SDR conversion targets stay independent,
+and existing SDR-to-HDR conversion curve targets are retained.
 
 [Compare FEL upscalers: VAAPI, Bilinear, Master and former Nearest neighbour](FEL-UPSCALING.md).
 
@@ -122,7 +123,7 @@ trims or alter reconstructed pixels. Auto uses mastering brightness and its
 selected trigger. On player-led output Auto 2 acts as Always. On TV-led output it uses scene L1 and TV peak, with 20% headroom by default.
 The decision uses original L2 presence even when **Disable L2 trims** is enabled.
 Both settings deliberately change outgoing metadata; leave both off to retain
-the original Master metadata. [Conditions and defaults](https://github.com/CroqueMr/CB1/blob/6d32d759efc3b4814ba9539fdb5733b092146571/docs/CM4-APPEND.md).
+the original Master metadata. [Conditions and defaults](https://github.com/CroqueMr/CB1/blob/3767ed44a3d330e6fdafdf7370ae186d1f2372a8/docs/CM4-APPEND.md).
 
 ## Playback panels
 
@@ -137,15 +138,16 @@ enabled. Disable **Enhanced Player information** to use Kodi's original panel
 without removing the quick selector.
 
 Quick Switch uses Kodi controls in a compact bottom-right panel. Press
-**Left** to choose an upscaler and **Right** to choose a rendering circuit.
+**Left** or **Right** to switch between circuits, profiles and upscalers.
+The Profiles tab appears when processing profiles are enabled.
 A live upscaler choice applies to the current video only; it does not change
 the saved defaults. Unavailable choices show their reason. The panel height
 follows the available options; longer lists use native scrolling. Other
 selectors keep the active skin's layout.
 
-![R1.3.0 Quick Switch with Dolby Vision Master Reference selected](images/quick-switch-r130-1917.png)
+![Quick Switch with Dolby Vision Master Reference selected](images/r2.3.0/quick-switch.jpg)
 
-*Interface montage: the R1.3.0 tab chrome and circuit labels are shown without the availability indicators or information footer.*
+*1917 on the Ryzen 5 7430U.*
 
 **Enhanced Player information** and **Show playback mode at start** are at Advanced
 level. The startup notification is off by default and does not repeat on manual
@@ -234,6 +236,17 @@ Blu-ray navigation uses Kodi/libbluray. RC3 bundles the Java runtime and BD-J
 JAR pair matching native libbluray 1.5.0; no separate Java add-on is required.
 Disc-specific Java applications and repeated-disc memory behaviour are not
 universally qualified. Menu compatibility depends on the disc application.
+
+## Profile 20 in 2D
+
+Before opening an MV-HEVC film, select **Monoscopic / 2D** under **Settings >
+Player > Videos > Playback mode of stereoscopic 3D videos**. With **Ask me**,
+choose 2D when prompted. Pick a Dolby Vision output in the usual circuit selector.
+
+In Player Info, **Input** identifies the source profile and the eye in use.
+**Output** confirms the signal. LLDV over HDR10 appears as HDR10. A 20.4 file
+playing the HLG base alone uses HLG processing. Native LLDV requires a
+source at or below 30 fps. See [Profile 20 playback](3D.md#dolby-vision-profile-20).
 
 ## AMD HDMI 3D
 

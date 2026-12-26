@@ -41,7 +41,8 @@ struct CDRMConnector {
  std::map<std::string,std::map<std::string,uint64_t>> enums{
   {"Broadcast RGB",{{"Automatic",0},{"Full",1},{"Limited 16:235",2}}},
   {"color format",{{"AUTO",0},{"RGB",1},{"YUV 4:4:4",2},{"YUV 4:2:2",3},{"YUV 4:2:0",4}}}};
- std::string type="HDMI-A";int frl=0;uint32_t highestClock=594000;bool immutable=false,connected=true;
+ uint64_t maxSdrFormat=0;
+ std::string type="HDMI-A";bool immutable=false,connected=true;
  bool IsConnected() const {return connected;}
  bool SupportsProperty(const char* property) const {return cache.count(property);}
  std::optional<uint64_t> GetPropertyValue(const char* property) const {
@@ -52,12 +53,13 @@ struct CDRMConnector {
  std::optional<bool> IsPropertyImmutable(const char*) const {return immutable;}
  std::optional<std::pair<uint64_t,uint64_t>> GetRangePropertyLimits(std::string_view property) const {
   if (property==SDR_BT2020_DEEP_COLOR) return {{0,3}};
-  if (property==SDR_HDMI_FORMAT) return {};
+  if (property==SDR_HDMI_FORMAT) {
+   if (!maxSdrFormat) return {};
+   return {{0,maxSdrFormat}};
+  }
   return {{8,12}};
  }
  std::string GetType() const {return type;}
- int GetMaxFrlRate() const {return frl;}
- bool HasModeAboveClock(uint32_t clock) const {return highestClock>clock;}
 };
 inline constexpr int QUIRK_NVIDIA_EGL_GBM=2;
 struct CDRMUtils {
@@ -97,6 +99,10 @@ struct VideoPicture {int colorBits=10;StreamHdrType hdrType=StreamHdrType::HDR_T
  int color_primaries=AVCOL_PRI_BT2020;KODI::UTILS::Colorimetry color=KODI::UTILS::Colorimetry::BT2020_YCC;};
 namespace KODI::UTILS {Colorimetry GetColorimetry(const VideoPicture& picture){return picture.color;}}
 struct DisplayInfo {
+ int frl=0;
+ int MaxFrlRate() const {return frl;}
+ bool selectable=true;
+ bool SupportsRGBQuantizationSelection() const {return selectable;}
  bool wideRgb=true,wideYcc=true,rgbDeepColor=true;
  bool SupportsYCbCr444() const {return true;}
  bool SupportsHDMI10Bit(bool ycbcr) const {return ycbcr || rgbDeepColor;}
@@ -107,6 +113,7 @@ struct DisplayInfo {
 template<class K,class V> std::map<K,V> make_map(std::initializer_list<std::pair<const K,V>> values) {return {values};}
 // NATIVE_CONSTANTS
 struct CWinSystemGbm {
+ uint32_t m_maxModeClock=594000;
  bool allowed=true;int colorSpaceApplications=0;
  uint64_t edidGeneration=1;
  std::pair<uint64_t,std::string> SDRBT2020OutputKey() const {return {edidGeneration,m_currentModeId};}
@@ -143,6 +150,88 @@ struct CWinSystemGbm {
 
 // NATIVE_BODIES
 int main() {
+ // A limited RGB buffer and its AVI signal must be committed as a pair.
+ for (const int depth : {8,10}) {
+  CWinSystemGbm nv;
+  const auto drm=std::dynamic_pointer_cast<CDRMAtomic>(nv.m_DRM);
+  auto& link=drm->connector;
+  drm->nvidia=true;
+  link.cache.erase("Broadcast RGB");
+  link.enums.erase("Broadcast RGB");
+  link.cache["Colorspace"]=0;
+  link.enums["Colorspace"]={{"Default",0},{"BT709_YCC",3}};
+  link.cache[SDR_HDMI_FORMAT]=0;
+  link.maxSdrFormat=6;
+  nv.m_defaultMaxBpc=12;
+  nv.outputDepth=depth;
+  nv.m_colorRange=2;
+  nv.ApplyConnectorProperties();
+  VideoPicture movie;
+  movie.color_primaries=AVCOL_PRI_BT709;
+  movie.color=KODI::UTILS::Colorimetry::DEFAULT;
+  nv.SetColorimetry(&movie,true);
+  bool changed=false;
+  assert(!nv.UseLimitedColor()); // old driver
+  link.maxSdrFormat=8;
+  nv.m_info->selectable=false;
+  assert(!nv.UseLimitedColor());
+  nv.m_info->selectable=true;
+  const unsigned guard=depth==8?7:8;
+  assert(nv.UseLimitedColor());
+  assert(nv.StageNativeSDRSignal(true,changed) && changed);
+  assert(drm->pending.at(SDR_HDMI_FORMAT)==guard);
+  assert(drm->pending.at("max bpc")==depth);
+  const auto requested=nv.m_nativeSDRFormat;
+  drm->Commit(true);
+  nv.m_nativeSDRFormatSubmitted=requested;
+  assert(nv.UseLimitedColor() && nv.StageNativeSDRSignal(false,changed) && !changed);
+  nv.allowed=false;
+  assert(!nv.UseLimitedColor());
+  for (int setting : {0,2}) {
+   nv.allowed=false;
+   nv.m_colorRange=setting;
+   nv.ApplyConnectorProperties();
+   nv.allowed=true;
+   assert(nv.UseLimitedColor()==(setting==2));
+   assert(!nv.m_connectorPreferencesDeferred);
+   assert(nv.StageNativeSDRSignal(true,changed));
+   assert(SDRHDMINativeGuard(nv.m_nativeSDRFormat)==(setting==2?guard:0));
+   drm->Commit(true);
+   nv.m_nativeSDRFormatSubmitted=nv.m_nativeSDRFormat;
+  }
+  movie.hdrType=StreamHdrType::HDR_TYPE_HDR10;
+  nv.SetColorimetry(&movie,true);
+  assert(!nv.UseLimitedColor() && nv.StageNativeSDRSignal(true,changed));
+  assert(drm->pending.at(SDR_HDMI_FORMAT)==0);
+  drm->Commit(true);
+  nv.m_nativeSDRFormatSubmitted=0;
+  nv.SetColorimetry(nullptr);
+  assert(!nv.UseLimitedColor());
+  movie.hdrType=StreamHdrType::HDR_TYPE_NONE;
+  nv.SetColorimetry(&movie,true);
+  for (int setting : {0,1,2}) {
+   nv.m_colorRange=setting;
+   nv.ApplyConnectorProperties();
+   assert(nv.UseLimitedColor()==(setting==2));
+  }
+  auto& settings=CServiceBroker::GetSettingsComponent()->GetSettings()->values;
+  settings["dvbridge.sdrhdmiformat"]=2;
+  assert(!nv.UseLimitedColor() && nv.StageNativeSDRSignal(true,changed));
+  assert(drm->pending.at(SDR_HDMI_FORMAT)==1);
+  settings["dvbridge.sdrhdmiformat"]=1;
+  assert(nv.UseLimitedColor());
+  assert(nv.RejectSDRHDMIFormat(requested) && !nv.UseLimitedColor());
+  assert(nv.StageNativeSDRSignal(true,changed));
+  if (nv.m_nativeSDRFormat)
+   assert(nv.RejectSDRHDMIFormat(nv.m_nativeSDRFormat));
+  assert(!nv.UseLimitedColor());
+  assert(nv.StageNativeSDRSignal(true,changed) && nv.m_nativeSDRFormat==0);
+  settings["dvbridge.sdrhdmiformat"]=0;
+  ++nv.edidGeneration;
+  assert(nv.UseLimitedColor());
+  link.type="DP";
+  assert(!nv.UseLimitedColor());
+ }
  CWinSystemGbm w;auto drm=std::dynamic_pointer_cast<CDRMAtomic>(w.m_DRM);
  w.m_defaultMaxBpc=12;
  drm->connector.cache["max bpc"]=8;
@@ -262,9 +351,9 @@ int main() {
  drm->connector.enums["color format"].erase("YUV 4:2:2");
  assert(w.GetRequestedColorFormat()==ColorFormat::YUV420);
  drm->connector.type="DP";assert(w.GetRequestedColorFormat()==ColorFormat::AUTO);
- drm->connector.type="HDMI-A";drm->connector.frl=3;drm->connector.highestClock=2376000;
+ drm->connector.type="HDMI-A";w.m_info->frl=3;w.m_maxModeClock=2376000;
  assert(w.GetRequestedColorFormat()==ColorFormat::AUTO);
- drm->connector.highestClock=1188000;assert(w.GetRequestedColorFormat()==ColorFormat::YUV420);
+ w.m_maxModeClock=1188000;assert(w.GetRequestedColorFormat()==ColorFormat::YUV420);
  w.m_contentBits=8;assert(w.GetRequestedColorFormat()==ColorFormat::AUTO);
  w.m_contentBits=10;w.m_maxBpc=1;assert(w.GetRequestedColorFormat()==ColorFormat::AUTO);
  w.m_maxBpc=2;drm->connector.cache.erase("color format");

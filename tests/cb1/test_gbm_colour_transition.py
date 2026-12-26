@@ -35,6 +35,7 @@ class GbmColourTransition(unittest.TestCase):
             program = program.replace(signature, 'virtual ' + signature)
         program = program.replace('int color_transfer=1;', 'int color_transfer=16;')
         program = program.replace(' bool rangeTransition=false;', r'''
+ bool RestoreHDR10Guard(uint64_t value){return AddProperty(GetConnector(),"DVBRIDGE_HDR10_DEEP_COLOR",value);}
  bool HasQuirk(int)const{return false;}
  std::vector<std::map<std::string,uint64_t>> attempts;bool accept=false;
  bool HasPendingCB1Page()const{return false;}
@@ -77,7 +78,7 @@ struct Surface{Surface&GetDevice(){return *this;}Surface&GetSurface(){return *th
 struct CWinSystemGbmGLESContext:CWinSystemGbm{
  State m_cb1ConnectorState,m_dvState;
  static constexpr int DVBRIDGE_GAMUT_BT2020=3;
- struct{struct{struct{int gamut=1;}sdr;}policy;unsigned hdr10Reference42212=0;}m_dvSelection;
+ struct{struct{struct{int gamut=1;}sdr;}policy;unsigned hdr10Reference42212=0;bool hdr10Reference44412{};}m_dvSelection;
  bool m_cb1RestoringPreferences=false,m_dvOrdinaryFrame=false,m_dvOrdinaryHDR=false,m_dvStopPending=false;
  struct DeferredPicture{struct{unsigned informationGeneration=0;}doviSourceInfo;};
  std::shared_ptr<const DeferredPicture> m_deferredOrdinaryPicture;
@@ -413,7 +414,7 @@ struct CLog{template<class... T>static void Log(T...) {}};
 namespace DVBRIDGE{bool DiagnosticsEnabled(){return false;}}
 int close(int){return 0;}
 struct CDRMAtomic {
- struct CDRMAtomicRequest {int id=0;bool sdrRestore=false;std::optional<bool> hdr10plus;
+ struct CDRMAtomicRequest {int id=0;bool sdrRestore=false,nativeHDR10CTA=false;std::optional<bool> hdr10plus;
   std::optional<int> signalMode;int cacheCalls=0;void CacheProperties(){++cacheCalls;}};
  std::deque<std::unique_ptr<CDRMAtomicRequest>> m_atomicRequestQueue;
  CDRMAtomicRequest* m_req=nullptr;
@@ -421,7 +422,7 @@ struct CDRMAtomic {
  struct Connector {std::optional<uint64_t> GetPropertyValue(const char*) const{return {};}}* m_connector=nullptr;
  uint32_t m_guiHDRBlob=0;
  void RecordGuiHDR(uint32_t blob,uint64_t){m_guiHDRBlob=blob;}
- int m_committedMode=0,m_inFenceFd=-1;
+ int m_committedMode=0,m_inFenceFd=-1;bool m_committedNativeHDR10CTA=false;
  void SetSDRRestorePending(bool){} void AcceptHDR10Plus(bool){} void ReportSignalState(){}
  void FinishRequest(bool);
 };
@@ -429,13 +430,19 @@ BODY
 int main(){
  CDRMAtomic d;
  d.m_atomicRequestQueue.emplace_back(std::make_unique<CDRMAtomic::CDRMAtomicRequest>());
- d.m_req=d.m_atomicRequestQueue.back().get();d.m_req->id=11;d.FinishRequest(true);
+ d.m_req=d.m_atomicRequestQueue.back().get();d.m_req->id=11;
+ d.m_req->signalMode=16;d.m_req->nativeHDR10CTA=true;d.FinishRequest(true);
+ assert(d.m_committedMode==16 && d.m_committedNativeHDR10CTA);
  assert(d.m_atomicRequestQueue.front()->id==11);
- d.m_req->id=22;d.m_req=d.m_atomicRequestQueue.front().get();d.m_commitFellBack=true;d.FinishRequest(true);
+ d.m_req->id=22;d.m_req->signalMode=97;d.m_req=d.m_atomicRequestQueue.front().get();d.m_commitFellBack=true;d.FinishRequest(true);
  assert(d.m_atomicRequestQueue.size()==2 && d.m_atomicRequestQueue.front()->id==11);
- d.m_req->id=33;d.m_commitFellBack=false;d.FinishRequest(true);
+ assert(d.m_committedMode==16 && d.m_committedNativeHDR10CTA);
+ d.m_req->id=33;d.m_req->signalMode=97;d.m_commitFellBack=false;d.FinishRequest(true);
+ assert(d.m_committedMode==97 && !d.m_committedNativeHDR10CTA);
  assert(d.m_atomicRequestQueue.front()->id==33);
- d.m_req->id=44;d.FinishRequest(false);assert(d.m_atomicRequestQueue.front()->id==33);
+ d.m_req->id=44;d.m_req->signalMode=16;d.m_req->nativeHDR10CTA=true;
+ d.FinishRequest(false);assert(d.m_atomicRequestQueue.front()->id==33);
+ assert(d.m_committedMode==97 && !d.m_committedNativeHDR10CTA);
 }
 '''.replace("BODY", body)
         compile_run(self, program)

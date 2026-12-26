@@ -719,6 +719,11 @@ int main(){
  // Destination zoom is not an input: only source crop changes admission.
  crop[2]=3840;crop[3]=2160;assert(DVBRIDGE::HDR10PlusDVWholeSource(crop,3840,2160));
  crop[0]=1;assert(!DVBRIDGE::HDR10PlusDVWholeSource(crop,3840,2160));
+ float clipped[4]{498,280,3342,1880};
+ assert(!DVBRIDGE::HDR10PlusDVWholeSource(clipped,3840,2160));
+ assert(DVBRIDGE::HDR10PlusDVWholeSource(clipped,3840,2160,true));
+ clipped[2]=3841;assert(!DVBRIDGE::HDR10PlusDVWholeSource(clipped,3840,2160,true));
+ clipped[2]=498;assert(!DVBRIDGE::HDR10PlusDVWholeSource(clipped,3840,2160,true));
  for(int malformed=0;malformed<3;++malformed){
   *hdr=original;
   if(malformed==0)hdr->params[0].tone_mapping_flag=2;
@@ -825,6 +830,8 @@ int main(){
         selector = body((headers/'DVOutputSelection.h').read_text(), 'inline OutputSelection SelectOutput(')
         budget = 'struct HDR10AIBuffers '+body((headers/'HDR10AIBuffers.h').read_text(), 'struct HDR10AIBuffers')+';'
         decoder = (headers/'DVDVideoCodecFFmpeg.cpp').read_text()
+        can_decode = body(decoder, 'bool CanUseDecodedHDR(')
+        decoded = body(decoder, 'StreamHdrType DecodedHDR(')
         count = body(decoder, 'unsigned CDVDVideoCodecFFmpeg::GetHDR10AIBufferCount() const')
         reopen = body(decoder, 'void CDVDVideoCodecFFmpeg::PrepareHDR10AIReopen()')
         common = body(decoder, 'bool CDVDVideoCodecFFmpeg::GetPictureCommon(')
@@ -879,7 +886,11 @@ PLAYER_LED_SELECTOR
 OutputSelection SelectSDRExpansionOutput(const OutputPreferences& preferences,const OutputCapabilities& caps) EXPANSION
 OutputSelection select(const OutputPreferences& preferences,const OutputCapabilities& caps) SELECTOR
 }
+#include "cores/VideoPlayer/DVDCodecs/Video/DVProfile20.h"
+enum class RenderStereoMode {OFF, MONO, SPLIT_VERTICAL};
 struct Picture {
+ struct {DVBRIDGE::SourceBinding Binding()const{return {5,6,7};}
+         const char* Data() const {return "dv";}} doviMetadata;
  bool hdr10AIMemoryLimited=false;
  StreamHdrType hdrType=StreamHdrType::HDR_TYPE_HDR10PLUS;
  StreamHdrType hdrTypeAlt=StreamHdrType::HDR_TYPE_NONE;
@@ -894,6 +905,9 @@ struct Picture {
 };
 namespace DVBRIDGE { bool IsSDRExpansionSource(const Picture&){return false;} }
 struct Window {
+ RenderStereoMode stereo=RenderStereoMode::OFF;
+ Window& GetGfxContext(){return *this;}
+ RenderStereoMode GetStereoMode() const{return stereo;}
  bool m_dvImportUsable=false;DVBRIDGE::SourceBinding m_dvImportBinding{};
  uint64_t m_dvImportGeneration=0;
  dvbridge_geometry m_dvImportGeometry{};
@@ -923,10 +937,19 @@ void Import(Window* window,const Picture& picture,bool publishImport){
  PUBLICATION
 }
 struct ICallbackHWAccel {virtual unsigned GetHDR10AIBufferCount()const=0;virtual void PrepareHDR10AIReopen()=0;};
+struct Hints{
+ StreamHdrType hdrType=StreamHdrType::HDR_TYPE_HDR10;
+ struct{bool rpu_present_flag=false;unsigned dv_profile{};}dovi;
+ bool preferHybridHDR10Plus=false;AVCodecID codec=AV_CODEC_ID_HEVC;int fpsrate=24,fpsscale=1;
+ bool masteringMetadata=false;
+ AVColorTransferCharacteristic colorTransferCharacteristic=AVCOL_TRC_UNSPECIFIED;
+};
+bool CanUseDecodedHDR(const Hints& hints) CAN_DECODE
+StreamHdrType DecodedHDR(AVColorTransferCharacteristic transfer) DECODED
 struct Decoder:ICallbackHWAccel{
- struct Hints{StreamHdrType hdrType=StreamHdrType::HDR_TYPE_HDR10;
-  struct{bool rpu_present_flag=false;unsigned dv_profile{};}dovi;
-  bool preferHybridHDR10Plus=false;AVCodecID codec=AV_CODEC_ID_HEVC;int fpsrate=24,fpsscale=1;}m_hints;
+ Hints m_hints;
+ AVCodecContext* m_pCodecContext=nullptr;
+ unsigned m_hdr10AIReopenBuffers=0;
  bool m_interlaced=false;enum{STATE_NONE,STATE_HW}m_decoderState=STATE_HW;
  unsigned GetHDR10AIBufferCount()const override COUNT
  void PrepareHDR10AIReopen()override REOPEN
@@ -957,6 +980,18 @@ int main(){
  Window window;window.base.generation=17;
  window.base.sourceKnown=window.base.processingKnown=window.base.nativeDV=window.base.hdr10=true;
  for(auto& mode:window.base.hdr10Processing)mode={true,OutputReason::None};
+ {
+  Picture mv;mv.hdrType=StreamHdrType::HDR_TYPE_DOLBYVISION;
+  mv.doviSourceInfo.profile=20;mv.doviSourceInfo.p20Dolby=true;
+  window.stereo=RenderStereoMode::SPLIT_VERTICAL;
+  auto stereo=window.Caps(&mv);
+  assert(stereo.stereoSource && !stereo.nativeDV && !stereo.playerLed);
+  window.stereo=RenderStereoMode::MONO;
+  mv.doviSourceInfo.frameRate=48;
+  auto mono=window.Caps(&mv);
+  assert(!mono.stereoSource && !mono.playerLed && mono.lldvUnavailableLabel==41212);
+  window.stereo=RenderStereoMode::OFF;
+ }
  // Native presentation publishes identity/geometry before any AI mode is selected.
  assert(current.hdr10Source==HDR10SourceMode::Native);
  assert(!window.Caps(&picture).isHDR10Plus);
@@ -969,9 +1004,14 @@ int main(){
  ++window.m_dvImportBinding.picture;assert(!window.Caps(&picture).isHDR10Plus);
  window.m_dvImportBinding=picture.doviSourceBinding;
  window.m_dvImportGeometry.crop[0]=1;assert(!window.Caps(&picture).isHDR10Plus);
+ window.m_dvImportGeometry.crop[2]=15;window.m_dvImportGeometry.crop[3]=16;
+ window.m_dvImportGeometry.full_source_zoom=true;assert(window.Caps(&picture).isHDR10Plus);
+ window.m_dvImportGeometry.full_source_zoom=false;
+ window.m_dvImportGeometry.crop[2]=0;window.m_dvImportGeometry.crop[3]=0;
  window.m_dvImportGeometry.crop[0]=0;
  assert(select(current,caps).route==OutputRoute::Vanilla && LayerEligible(picture));
  Decoder decoder;AVCodecContext context{};context.opaque=&decoder;
+ decoder.m_pCodecContext=&context;
  decoder.Observe(picture,frame);
  assert(decoder.m_hints.hdrType==StreamHdrType::HDR_TYPE_HDR10PLUS);
  unsigned buffers=decoder.GetHDR10AIBufferCount();assert(buffers==HDR10AIBuffers::Native);
@@ -1013,11 +1053,43 @@ int main(){
  }
  picture.hdrType=StreamHdrType::HDR_TYPE_HDR10PLUS;picture.doviSourceInfo.profile=5;
  assert(!LayerEligible(picture) && !window.Caps(&picture).isHDR10);
+
+ Decoder hevc;
+ hevc.m_hints.hdrType=StreamHdrType::HDR_TYPE_NONE;
+ hevc.m_hints.fpsrate=25;
+ hevc.m_pCodecContext=&context;context.opaque=&hevc;
+ hlgPlaybackMode.store(HDR10SourceMode::ReferenceDV);
+ context.color_trc=AVCOL_TRC_BT2020_10;
+ assert(hevc.GetHDR10AIBufferCount()==HDR10AIBuffers::Native);
+ context.color_trc=AVCOL_TRC_ARIB_STD_B67;
+ assert(Check(&context,HDR10AIBuffers::Native)==CDVDVideoCodec::VC_REOPEN);
+ // Replaying the GOP reaches get_format before the alternative transfer SEI.
+ context.color_trc=AVCOL_TRC_BT2020_10;
+ buffers=hevc.GetHDR10AIBufferCount();assert(buffers==28);
+ context.color_trc=AVCOL_TRC_ARIB_STD_B67;
+ assert(Check(&context,buffers)==CDVDVideoCodec::VC_NONE);
+ assert(hevc.m_hints.hdrType==StreamHdrType::HDR_TYPE_NONE);
+
+ Decoder av1;
+ av1.m_hints.hdrType=StreamHdrType::HDR_TYPE_NONE;
+ av1.m_hints.codec=AV_CODEC_ID_AV1;
+ av1.m_hints.fpsrate=60;
+ av1.m_pCodecContext=&context;context.opaque=&av1;
+ hlgPlaybackMode.store(HDR10SourceMode::Native);
+ hdr10PlaybackMode.store(HDR10SourceMode::Native);
+ assert(av1.GetHDR10AIBufferCount()==63);
+ av1.m_hints.fpsrate=60000;av1.m_hints.fpsscale=1001;
+ assert(av1.GetHDR10AIBufferCount()==63);
+ context.color_trc=AVCOL_TRC_SMPTE2084;
+ assert(av1.GetHDR10AIBufferCount()==HDR10AIBuffers::Native);
+ hdr10PlaybackMode.store(HDR10SourceMode::ReferenceDV);
+ assert(av1.GetHDR10AIBufferCount()==63);
  av_frame_free(&frame);
 }
 '''
         for name, value in dict(ENUMS=enums,PREFERENCES=preferences,BUDGET=budget,SELECTOR=selector,PLAYER_LED_SELECTOR=player_led_selector(),EXPANSION=body((headers/'DVOutputSelection.h').read_text(),'inline OutputSelection SelectSDRExpansionOutput('),
-                COUNT=count,REOPEN=reopen,CHECK=check,PUBLICATION=publication,LAYER_GATE=layer_gate,
+                CAN_DECODE=can_decode,DECODED=decoded,COUNT=count,REOPEN=reopen,CHECK=check,
+                PUBLICATION=publication,LAYER_GATE=layer_gate,
                 CAPABILITY=capability,PROMOTION=promotion).items():
             program = re.sub(r'\b'+name+r'\b',lambda unused:value,program)
         self.compile_run(program, sources=self.snapshot_sources(), includes=(native/'xbmc',

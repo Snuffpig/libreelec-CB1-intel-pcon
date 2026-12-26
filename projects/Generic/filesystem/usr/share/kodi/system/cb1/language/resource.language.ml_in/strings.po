@@ -803,6 +803,14 @@ msgctxt "#41267"
 msgid "Neutralize dialogue normalization in supported DTS and DTS-HD passthrough streams."
 msgstr "പിന്തുണയ്ക്കുന്ന DTS, DTS-HD പാസ്‌ത്രൂ സ്ട്രീമുകളിൽ സംഭാഷണ നില നോർമലൈസേഷൻ നിഷ്‌ക്രിയമാക്കുക."
 
+msgctxt "#41268"
+msgid "Disable dialogue normalization for Dolby Digital Plus Atmos (experimental)"
+msgstr "Dolby Digital Plus Atmos സംഭാഷണ നില നോർമലൈസേഷൻ പ്രവർത്തനരഹിതമാക്കുക (പരീക്ഷണാത്മകം)"
+
+msgctxt "#41269"
+msgid "Neutralize dialogue normalization for the Atmos presentation in supported Dolby Digital Plus passthrough streams."
+msgstr "പിന്തുണയ്ക്കുന്ന Dolby Digital Plus പാസ്‌ത്രൂ സ്ട്രീമുകളിലെ Atmos അവതരണത്തിനുള്ള സംഭാഷണ നില നോർമലൈസേഷൻ നിഷ്‌ക്രിയമാക്കുക."
+
 msgctxt "#41270"
 msgid "SDR output gamut"
 msgstr "SDR ഔട്ട്പുട്ട് വർണ വ്യാപ്തി"
@@ -1589,7 +1597,7 @@ msgstr "സാച്ചുറേഷൻ മാപ്പിങ്"
 
 msgctxt "#41705"
 msgid "Scanout container"
-msgstr "സ്കാൻഔട്ട് കണ്ടെയ്നർ"
+msgstr "GPU ബഫർ ഫോർമാറ്റ്"
 
 msgctxt "#41706"
 msgid "Sent codec"
@@ -1795,6 +1803,130 @@ msgctxt "#41756"
 msgid "Grayscale"
 msgstr "ചാരനിറം"
 
+msgctxt "#41757"
+msgid "Requested"
+msgstr "ആവശ്യപ്പെട്ടത്"
+
+msgctxt "#41758"
+msgid "Active"
+msgstr "സജീവം"
+
+msgctxt "#41760"
+msgid "Auto · 10-bit preferred"
+msgstr "ഓട്ടോ · 10 ബിറ്റിന് മുൻഗണന"
+
+msgctxt "#41761"
+msgid "Useful bits"
+msgstr "ഫലപ്രദമായ ബിറ്റുകൾ"
+
+msgctxt "#41762"
+msgid "Left eye"
+msgstr "ഇടത് കണ്ണ്"
+
+msgctxt "#41763"
+msgid "Right eye"
+msgstr "വലത് കണ്ണ്"
+
+msgctxt "#41764"
+msgid "Connection"
+msgstr "കണക്ഷൻ"
+
+msgctxt "#41765"
+msgid "Dolby Vision precision"
+msgstr "Dolby Vision · കൃത്യത"
+
+msgctxt "#41766"
+msgid "Dolby Vision P20 · Unsupported format"
+msgstr "Dolby Vision P20 · പിന്തുണയില്ലാത്ത ഫോർമാറ്റ്"
+
+msgctxt "#41770"
+msgid "Video Analyzer"
+msgstr "വീഡിയോ വിശകലനം"
+
+msgctxt "#41771"
+msgid "Overview"
+msgstr "അവലോകനം"
+
+msgctxt "#41772"
+msgid "Histogram"
+msgstr "ഹിസ്റ്റോഗ്രാം"
+
+msgctxt "#41773"
+msgid "Luminance"
+msgstr "പ്രകാശതീവ്രത"
+
+msgctxt "#41774"
+msgid "Waveform"
+msgstr "തരംഗരൂപം"
+
+msgctxt "#41775"
+msgid "Player Info"
+msgstr "പ്ലെയർ വിവരം"
+
+msgctxt "#41776"
+msgid "Chromaticity"
+msgstr "വർണത"
+
+msgctxt "#41777"
+msgid "Peak"
+msgstr "പരമാവധി"
+
+msgctxt "#41778"
+msgid "Mean"
+msgstr "ശരാശരി"
+
+msgctxt "#41779"
+msgid "Frame peak"
+msgstr "ഫ്രെയിം പരമാവധി"
+
+msgctxt "#41780"
+msgid "Luma"
+msgstr "ലൂമ"
+
+msgctxt "#41781"
+msgid "Input only"
+msgstr "ഇൻപുട്ട് മാത്രം"
+
+msgctxt "#41782"
+msgid "Waiting for signal measurements"
+msgstr "അളവുകൾക്കായി കാത്തിരിക്കുന്നു"
+
+msgctxt "#41783"
+msgid "Highlight clipping"
+msgstr "വെളിച്ചം നഷ്ടം"
+
+msgctxt "#41784"
+msgid "Shadow clipping"
+msgstr "നിഴൽ നഷ്ടം"
+
+msgctxt "#41785"
+msgid "Live"
+msgstr "തത്സമയം"
+
+msgctxt "#41786"
+msgid "Freeze"
+msgstr "നിശ്ചലമാക്കുക"
+
+msgctxt "#41787"
+msgid "RGB Overlay"
+msgstr "RGB ഓവർലേ"
+
+msgctxt "#41788"
+msgid "RGB Parade"
+msgstr "RGB പരേഡ്"
+
+msgctxt "#41789"
+msgid "Now"
+msgstr "ഇപ്പോൾ"
+
+msgctxt "#41790"
+msgid "Analysis unavailable"
+msgstr "വിശകലനം ലഭ്യമല്ല"
+
+msgctxt "#41791"
+msgid "No matching measurement"
+msgstr "പൊരുത്തമുള്ള അളവില്ല"
+
 msgctxt "#42656"
 msgid "SDR Native"
 msgstr "SDR തനത്"
@@ -1812,8 +1944,8 @@ msgid "GPU load"
 msgstr "GPU ലോഡ്"
 
 msgctxt "#43852"
-msgid "Video output formats"
-msgstr "വീഡിയോ ഔട്ട്പുട്ട് ഫോർമാറ്റുകൾ"
+msgid "HDMI formats by circuit"
+msgstr "ഓരോ പ്രോസസ്സിങ് രീതിക്കുമുള്ള HDMI ഫോർമാറ്റുകൾ"
 
 msgctxt "#43857"
 msgid "Dolby Vision Master Reference format"
@@ -1826,3 +1958,31 @@ msgstr "Kodi മെനു ഔട്ട്പുട്ട്"
 msgctxt "#43921"
 msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
 msgstr "Dolby Vision LLDV 4:2:2 12 ബിറ്റ് (പരീക്ഷണാത്മകം)"
+
+msgctxt "#43877"
+msgid "TV profile"
+msgstr "TV പ്രൊഫൈൽ"
+
+msgctxt "#43880"
+msgid "Peak luminance (nits)"
+msgstr "പരമാവധി ദീപ്തി (nits)"
+
+msgctxt "#43881"
+msgid "Black level (nits)"
+msgstr "കറുപ്പിന്റെ നില (nits)"
+
+msgctxt "#43882"
+msgid "Target gamut"
+msgstr "TV വർണ വ്യാപ്തി"
+
+msgctxt "#43883"
+msgid "Not configured"
+msgstr "സജ്ജമാക്കിയിട്ടില്ല"
+
+msgctxt "#43884"
+msgid "Edit TV profile"
+msgstr "TV പ്രൊഫൈൽ ക്രമീകരിക്കുക"
+
+msgctxt "#43923"
+msgid "Display EDID"
+msgstr "Dolby Vision EDID"

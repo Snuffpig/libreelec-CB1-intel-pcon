@@ -1,5 +1,13 @@
 # Interface screenshots
 
+## R2.3.0
+
+[Video Analyzer](../RELEASE-R2.3.0.md) shows the Kodi and Studio layouts.
+The Studio profile and changing luminance history are illustrations.
+Quick Switch, Player Info with Master Reference and the other scopes use
+playback captures from the Ryzen 5 7430U.
+The presentation data is confined to the documentation.
+
 ## Player Information and Quick Switch
 
 Player Information was captured on the AMD Ryzen 5 7430U with 4K Dolby Vision

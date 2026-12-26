@@ -56,7 +56,6 @@ dvbridge_dv_policy_status dvbridge_render_dv_reference_curve_reuse(dvbridge_rend
 void dvbridge_renderer_set_reference_el_source(dvbridge_renderer*,const cb1_master_el_source* el)
 {assert(el && !el->filter && !el->native_width && !el->native_height && !el->native_phase);}
 
-struct CRect {};
 struct CServiceBroker
 {
  struct DataCache { void SetVideoUpscaler(int, uint64_t) {} };
@@ -135,6 +134,10 @@ bool CDVBridgeGLES::Context::AsyncPreparation(uint64_t){return true;}
 void CDVBridgeGLES::Context::SetSpatialMethod(ESCALINGMETHOD,ESCALINGMETHOD,bool,uint64_t){}
 int CDVBridgeGLES::Context::Upscaler() const { return -1; }
 int KODI::VIDEO::UPSCALER::Get(int kodi) { return kodi; }
+bool KODI::VIDEO::UPSCALER::UseKodiZoom(float w,float h,float targetW,float targetH)
+{
+  return ZoomOnly(w,h,targetW,targetH,1.0f);
+}
 bool KODI::VIDEO::UPSCALER::ExternalSkipsMinorUpscaling(int) { return false; }
 std::optional<int> KODI::VIDEO::UPSCALER::RuleMethod(unsigned int,unsigned int) { return std::nullopt; }
 struct CDVBridgeGLES::PlayerLedCpu {
@@ -172,7 +175,7 @@ const dvbridge_hdr10_policy_output*CDVBridgeGLES::HDR10Output()const{return &pen
 extern "C" {
 void cb1_hdr10plus_analysis_commit_scene(cb1_hdr10plus_analysis*){assert(false);}
 bool dvbridge_renderer_begin_studio_analyzer(dvbridge_renderer*,const dvbridge_identity*){assert(false);return false;}
-bool dvbridge_render_hdr10_policy_pack422(dvbridge_renderer*,pl_tex){assert(false);return false;}
+bool dvbridge_render_hdr10_policy_pack422_depth(dvbridge_renderer*,pl_tex,unsigned){assert(false);return false;}
 void dvbridge_renderer_set_l2_trims_disabled(dvbridge_renderer*,bool){}
 void dvbridge_renderer_set_cmv40(dvbridge_renderer*,const cb1_cmv40_options*){}
 void dvbridge_renderer_set_optimized_dv(dvbridge_renderer*,bool){}

@@ -21,7 +21,6 @@ assert.equal(assignedProfileLabel(catalogue,'dv-dv-master'),'Cinema');
 assert.equal(assignedProfileLabel(catalogue,'dv-lldv'),'None');
 assert.equal(assignedProfileLabel(catalogue,null),'Not supported');
 assert.equal(assignedProfileLabel(catalogue,'missing'),'Unavailable');
-assert.match(settingHelp({id:'dvbridge.curvehdrpeak'}),/nits/);
 assert.equal(settingHelp({id:'dvbridge.disablel2',help:'Disable source L2 trims.'}),'Disable source L2 trims.');
 assert.match(settingHelp({id:'unknown',scope:'next'}),/next playback/);
 assert.throws(()=>playbackSettingValue(choice,'2'));
@@ -58,7 +57,8 @@ assert.equal(playbackRoute('SDR','SDR'),'SDR → SDR');
 assert.equal(playbackRoute('Dolby Vision','Unavailable'),'');
 const js=fs.readFileSync(file,'utf8');
 assert.match(js,/group.key==='output-formats'/);
-assert.match(js,/signal\.committedGamut/);
+assert.match(js,/signal\.linkGamut/);
+assert.match(js,/field\('Scanout container',signal\.scanout\)/);
 assert.match(js,/EDID chromaticity/);
 assert.match(js,/Curve adjustments/);
 assert.match(html,/Adjustments only/);
@@ -81,6 +81,47 @@ assert.match(js,/class="frame-peak-tag"/);
 assert.doesNotMatch(html,/frame-peak-readout|legend-base/);
 assert.match(js,/\['dolby','defaults','outputs'\]\.includes\(key\)/);
 
+// Compatibility frames have no editable receipt. The signal follows the
+// presented eye across seeks and is cleared on a stop or title change.
+{
+  const elements=new Map(), state={player:{playing:true,serial:4}};
+  const $=key=>{
+    assert.ok(html.includes('id="'+key+'"'),key);
+    if(!elements.has(key))elements.set(key,{dataset:{}});
+    return elements.get(key);
+  };
+  const labels=js.slice(js.indexOf('function playbackRoute('),js.indexOf('const esc=v=>'));
+  const panel=js.slice(js.indexOf('  function presentedSignal('),js.indexOf('  async function refreshCircuits('));
+  const draw=new Function('state','$',labels+
+    "let onscreenSignal=null,presentedPlayback=null;"+
+    "const t=x=>x==='Left eye'?'Œil gauche':x,nativeText=(id,x)=>x,languageTag='fr-FR';"+
+    "const equalId=(a,b)=>a===b,controlBusy=()=>false,playbackOpen=()=>false;"+
+    "const live=null,circuitChoices=null,circuit=()=>null,presentedChoice=()=>null;"+
+    "const circuitFeedback='',page='profiles',playbackSection='',setPlaybackOptions=()=>{};"+
+    panel+'return renderCircuits;')(state,$);
+  state.videoInfo={input:{format:'Dolby Vision',profile:20,profileDetail:'20.0',readOnly:true,
+    multiview:true,eye:'L',transfer:'IPT-PQc2'},output:{format:'HDR10',fallbackLabel:40846}};
+  draw();
+  assert.equal($('playback-view-value').textContent,'P20.0 · 3D → 2D · Œil gauche');
+  assert.equal($('playback-active').textContent,'IPT-PQc2 → HDR10');
+  assert.equal($('playback-circuit').disabled,true);
+  assert.equal($('playback-profile').hidden,true);
+  assert.equal($('playback-live').hidden,true);
+  state.videoInfo=null;draw();
+  assert.equal($('playback-view').hidden,false);
+  state.player.serial++;draw();
+  assert.equal($('playback-view').hidden,true);
+  assert.equal($('playback-trigger').hidden,true);
+  state.videoInfo={input:{format:'Dolby Vision',profile:20,profileDetail:'20.4',readOnly:true,
+    multiview:true,packedViews:true,transfer:'HLG'},output:{format:'HLG'}};
+  draw();
+  assert.equal($('playback-view-value').textContent,'P20.4 · 3D');
+  assert.equal($('playback-active').textContent,'HLG');
+  assert.equal($('circuit-status').hidden,true);
+  state.player.playing=false;draw();
+  assert.equal($('playback-view-value').textContent,'');
+  assert.equal($('onscreen-info').dataset.presented,'false');
+}
 const {studioOutputSummary}=require(file);
 const current={
   player:{playing:true},
@@ -97,3 +138,49 @@ assert.equal(outputSummary({...current,audioOutput:{mode:'PCM',channels:'5.1'}})
 assert.equal(outputSummary({...current,audioOutput:{mode:'Transcoded',codec:'Dolby Digital'}}).audio,
   'Dolby Digital \u00b7 Transcoded');
 assert.equal(outputSummary({...current,audioOutput:null}).audio,'');
+
+// Both editors use the native display-target transaction and its current value.
+// Simulate edits, a subsequent native change, and clearing the profile.
+(async()=>{
+  const section=js.slice(js.indexOf("  bind('display-target',()=>{"),js.indexOf('  const guiOutputErrors='));
+  const handlers=new Map(),elements=new Map(),writes=[];
+  let opened;
+  const snapshot={context:'profile/display',displayTarget:{id:'display-target',enabled:true,value:[1000,.005,2,false]}};
+  const factory=new Function('initial','handlers','elements','writes','setDialog',
+    "let playbackSettings=initial,settingsWriting=false;"+
+    "const bind=(id,fn)=>handlers.set(id,fn),$=id=>elements.get(id);"+
+    "const nativeText=(id,text)=>text,t=x=>x,esc=String,field=(label,id,markup)=>markup;"+
+    "const dialog=(heading,markup,button,save)=>setDialog({heading,markup,save});"+
+    "const playbackSettingsStatus=()=>{},renderOutputSettings=()=>{},playbackSettingsError=x=>x;"+
+    "const api=async(op,args)=>{writes.push({op,...args});return {...playbackSettings,displayTarget:{...playbackSettings.displayTarget,value:args.value}};};"+
+    section+"return {load(value){playbackSettings=value;}};"
+  )(snapshot,handlers,elements,writes,d=>{opened=d;});
+  const number=value=>({valueAsNumber:value,error:'',setCustomValidity(message){this.error=message;},reportValidity(){return !this.error;}});
+  elements.set('display-target-peak',number(1200));
+  elements.set('display-target-black',number(.004));
+  elements.set('display-target-gamut',{value:'2'});
+  elements.set('display-target-lldv',{value:'manual'});
+  handlers.get('display-target')();
+  assert.equal(opened.heading,'TV profile');
+  assert.match(opened.markup,/value="edid" selected/);
+  await opened.save();
+  assert.deepEqual(writes.at(-1),{op:'settingsApply',id:'display-target',value:[1200,.004,2,true],
+    expected:[1000,.005,2,false],context:'profile/display'});
+  factory.load({...snapshot,displayTarget:{...snapshot.displayTarget,value:[25,0,1,false]}});
+  handlers.get('display-target')();
+  assert.match(opened.markup,/value="25"/);
+  elements.get('display-target-peak').valueAsNumber=25;
+  const count=writes.length;
+  assert.equal(await opened.save(),true);
+  assert.equal(writes.length,count);
+  elements.get('display-target-lldv').value='edid';
+  await opened.save();
+  assert.deepEqual(writes.at(-1).value,[25,.004,2,false]);
+  handlers.get('display-target')();
+  handlers.get('clear-display-target')();
+  await opened.save();
+  assert.equal(writes.at(-1).value,null);
+  handlers.get('display-target')();
+  assert.match(opened.markup,/value="edid" selected/);
+  assert.doesNotMatch(opened.markup,/clear-display-target/);
+})().catch(error=>{console.error(error);process.exitCode=1;});

@@ -803,6 +803,14 @@ msgctxt "#41267"
 msgid "Neutralize dialogue normalization in supported DTS and DTS-HD passthrough streams."
 msgstr "Neutraloi dialogin normalisoinnin tuetuissa DTS- ja DTS-HD-läpivientivirroissa."
 
+msgctxt "#41268"
+msgid "Disable dialogue normalization for Dolby Digital Plus Atmos (experimental)"
+msgstr "Poista dialogin normalisointi käytöstä Dolby Digital Plus Atmos -äänelle (kokeellinen)"
+
+msgctxt "#41269"
+msgid "Neutralize dialogue normalization for the Atmos presentation in supported Dolby Digital Plus passthrough streams."
+msgstr "Neutraloi Atmos-esityksen dialogin normalisoinnin tuetuissa Dolby Digital Plus -läpivientivirroissa."
+
 msgctxt "#41270"
 msgid "SDR output gamut"
 msgstr "SDR-lähdön värintoistoalue"
@@ -1589,7 +1597,7 @@ msgstr "Värikylläisyyden kartoitus"
 
 msgctxt "#41705"
 msgid "Scanout container"
-msgstr "Scanout-säiliö"
+msgstr "GPU-puskurin muoto"
 
 msgctxt "#41706"
 msgid "Sent codec"
@@ -1795,6 +1803,130 @@ msgctxt "#41756"
 msgid "Grayscale"
 msgstr "Harmaasävy"
 
+msgctxt "#41757"
+msgid "Requested"
+msgstr "Pyydetty"
+
+msgctxt "#41758"
+msgid "Active"
+msgstr "Aktiivinen"
+
+msgctxt "#41760"
+msgid "Auto · 10-bit preferred"
+msgstr "Auto · ensisijainen 10 bittiä"
+
+msgctxt "#41761"
+msgid "Useful bits"
+msgstr "Hyötybitit"
+
+msgctxt "#41762"
+msgid "Left eye"
+msgstr "Vasen silmä"
+
+msgctxt "#41763"
+msgid "Right eye"
+msgstr "Oikea silmä"
+
+msgctxt "#41764"
+msgid "Connection"
+msgstr "Yhteys"
+
+msgctxt "#41765"
+msgid "Dolby Vision precision"
+msgstr "Dolby Vision · Tarkkuus"
+
+msgctxt "#41766"
+msgid "Dolby Vision P20 · Unsupported format"
+msgstr "Dolby Vision P20 · Muotoa ei tueta"
+
+msgctxt "#41770"
+msgid "Video Analyzer"
+msgstr "Videoanalyysi"
+
+msgctxt "#41771"
+msgid "Overview"
+msgstr "Yleiskuva"
+
+msgctxt "#41772"
+msgid "Histogram"
+msgstr "Histogrammi"
+
+msgctxt "#41773"
+msgid "Luminance"
+msgstr "Luminanssi"
+
+msgctxt "#41774"
+msgid "Waveform"
+msgstr "Aaltomuoto"
+
+msgctxt "#41775"
+msgid "Player Info"
+msgstr "Toistotiedot"
+
+msgctxt "#41776"
+msgid "Chromaticity"
+msgstr "Värikkyys"
+
+msgctxt "#41777"
+msgid "Peak"
+msgstr "Huippu"
+
+msgctxt "#41778"
+msgid "Mean"
+msgstr "Keskiarvo"
+
+msgctxt "#41779"
+msgid "Frame peak"
+msgstr "Kuvan huippu"
+
+msgctxt "#41780"
+msgid "Luma"
+msgstr "Luma"
+
+msgctxt "#41781"
+msgid "Input only"
+msgstr "Vain tulo"
+
+msgctxt "#41782"
+msgid "Waiting for signal measurements"
+msgstr "Odotetaan mittauksia"
+
+msgctxt "#41783"
+msgid "Highlight clipping"
+msgstr "Valojen leikkaus"
+
+msgctxt "#41784"
+msgid "Shadow clipping"
+msgstr "Varjojen leikkaus"
+
+msgctxt "#41785"
+msgid "Live"
+msgstr "Suora"
+
+msgctxt "#41786"
+msgid "Freeze"
+msgstr "Pysäytä"
+
+msgctxt "#41787"
+msgid "RGB Overlay"
+msgstr "RGB päällekkäin"
+
+msgctxt "#41788"
+msgid "RGB Parade"
+msgstr "RGB rinnakkain"
+
+msgctxt "#41789"
+msgid "Now"
+msgstr "Nyt"
+
+msgctxt "#41790"
+msgid "Analysis unavailable"
+msgstr "Analyysi ei ole käytettävissä"
+
+msgctxt "#41791"
+msgid "No matching measurement"
+msgstr "Ei vastaavaa mittausta"
+
 msgctxt "#42656"
 msgid "SDR Native"
 msgstr "SDR Natiivi"
@@ -1812,8 +1944,8 @@ msgid "GPU load"
 msgstr "GPU-kuorma"
 
 msgctxt "#43852"
-msgid "Video output formats"
-msgstr "Videolähdön muodot"
+msgid "HDMI formats by circuit"
+msgstr "HDMI-muodot käsittelytavoittain"
 
 msgctxt "#43857"
 msgid "Dolby Vision Master Reference format"
@@ -1826,3 +1958,31 @@ msgstr "Kodin valikon lähtö"
 msgctxt "#43921"
 msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
 msgstr "Dolby Vision LLDV 4:2:2 12-bittinen (kokeellinen)"
+
+msgctxt "#43877"
+msgid "TV profile"
+msgstr "TV-profiili"
+
+msgctxt "#43880"
+msgid "Peak luminance (nits)"
+msgstr "Huippuluminanssi (nits)"
+
+msgctxt "#43881"
+msgid "Black level (nits)"
+msgstr "Mustan taso (nits)"
+
+msgctxt "#43882"
+msgid "Target gamut"
+msgstr "TV:n värintoistoalue"
+
+msgctxt "#43883"
+msgid "Not configured"
+msgstr "Ei asetettu"
+
+msgctxt "#43884"
+msgid "Edit TV profile"
+msgstr "Määritä TV-profiili"
+
+msgctxt "#43923"
+msgid "Display EDID"
+msgstr "Dolby Vision EDID"

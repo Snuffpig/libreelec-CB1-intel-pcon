@@ -803,6 +803,14 @@ msgctxt "#41267"
 msgid "Neutralize dialogue normalization in supported DTS and DTS-HD passthrough streams."
 msgstr "Qo‘llanadigan DTS va DTS-HD bevosita uzatish oqimlarida dialog normallashtirishini neytrallang."
 
+msgctxt "#41268"
+msgid "Disable dialogue normalization for Dolby Digital Plus Atmos (experimental)"
+msgstr "Dolby Digital Plus Atmos dialog normallashtirishini o‘chirish (tajribaviy)"
+
+msgctxt "#41269"
+msgid "Neutralize dialogue normalization for the Atmos presentation in supported Dolby Digital Plus passthrough streams."
+msgstr "Qo‘llanadigan Dolby Digital Plus bevosita uzatish oqimlarida Atmos taqdimoti uchun dialog normallashtirishini neytrallang."
+
 msgctxt "#41270"
 msgid "SDR output gamut"
 msgstr "SDR chiqish rang qamrovi"
@@ -1589,7 +1597,7 @@ msgstr "To‘yinganlikni xaritalash"
 
 msgctxt "#41705"
 msgid "Scanout container"
-msgstr "Ekran chiqishi konteyneri"
+msgstr "GPU bufer formati"
 
 msgctxt "#41706"
 msgid "Sent codec"
@@ -1795,6 +1803,130 @@ msgctxt "#41756"
 msgid "Grayscale"
 msgstr "Kulrang shkalasi"
 
+msgctxt "#41757"
+msgid "Requested"
+msgstr "So‘ralgan"
+
+msgctxt "#41758"
+msgid "Active"
+msgstr "Faol"
+
+msgctxt "#41760"
+msgid "Auto · 10-bit preferred"
+msgstr "Avto · 10 bit afzal"
+
+msgctxt "#41761"
+msgid "Useful bits"
+msgstr "Foydali bitlar"
+
+msgctxt "#41762"
+msgid "Left eye"
+msgstr "Chap ko‘z"
+
+msgctxt "#41763"
+msgid "Right eye"
+msgstr "O‘ng ko‘z"
+
+msgctxt "#41764"
+msgid "Connection"
+msgstr "Ulanish"
+
+msgctxt "#41765"
+msgid "Dolby Vision precision"
+msgstr "Dolby Vision · Aniqlik"
+
+msgctxt "#41766"
+msgid "Dolby Vision P20 · Unsupported format"
+msgstr "Dolby Vision P20 · Format qo‘llab-quvvatlanmaydi"
+
+msgctxt "#41770"
+msgid "Video Analyzer"
+msgstr "Video tahlili"
+
+msgctxt "#41771"
+msgid "Overview"
+msgstr "Umumiy"
+
+msgctxt "#41772"
+msgid "Histogram"
+msgstr "Gistogramma"
+
+msgctxt "#41773"
+msgid "Luminance"
+msgstr "Yorqinlik"
+
+msgctxt "#41774"
+msgid "Waveform"
+msgstr "Toʻlqin shakli"
+
+msgctxt "#41775"
+msgid "Player Info"
+msgstr "Pleyer haqida"
+
+msgctxt "#41776"
+msgid "Chromaticity"
+msgstr "Rangdorlik"
+
+msgctxt "#41777"
+msgid "Peak"
+msgstr "Choʻqqi"
+
+msgctxt "#41778"
+msgid "Mean"
+msgstr "Oʻrtacha"
+
+msgctxt "#41779"
+msgid "Frame peak"
+msgstr "Kadr choʻqqisi"
+
+msgctxt "#41780"
+msgid "Luma"
+msgstr "Luma"
+
+msgctxt "#41781"
+msgid "Input only"
+msgstr "Faqat kirish"
+
+msgctxt "#41782"
+msgid "Waiting for signal measurements"
+msgstr "Oʻlchovlar kutilmoqda"
+
+msgctxt "#41783"
+msgid "Highlight clipping"
+msgstr "Yorugʻlik yoʻqotilishi"
+
+msgctxt "#41784"
+msgid "Shadow clipping"
+msgstr "Soya yoʻqotilishi"
+
+msgctxt "#41785"
+msgid "Live"
+msgstr "Jonli"
+
+msgctxt "#41786"
+msgid "Freeze"
+msgstr "Muzlatish"
+
+msgctxt "#41787"
+msgid "RGB Overlay"
+msgstr "RGB qoplamasi"
+
+msgctxt "#41788"
+msgid "RGB Parade"
+msgstr "RGB qatori"
+
+msgctxt "#41789"
+msgid "Now"
+msgstr "Hozir"
+
+msgctxt "#41790"
+msgid "Analysis unavailable"
+msgstr "Tahlil mavjud emas"
+
+msgctxt "#41791"
+msgid "No matching measurement"
+msgstr "Mos oʻlchov yoʻq"
+
 msgctxt "#42656"
 msgid "SDR Native"
 msgstr "SDR Asl"
@@ -1812,8 +1944,8 @@ msgid "GPU load"
 msgstr "GPU yuklanishi"
 
 msgctxt "#43852"
-msgid "Video output formats"
-msgstr "Video chiqish formatlari"
+msgid "HDMI formats by circuit"
+msgstr "Har bir ishlov berish yo‘li uchun HDMI formatlari"
 
 msgctxt "#43857"
 msgid "Dolby Vision Master Reference format"
@@ -1826,3 +1958,31 @@ msgstr "Kodi menyusi chiqishi"
 msgctxt "#43921"
 msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
 msgstr "Dolby Vision LLDV 4:2:2 12 bit (tajribaviy)"
+
+msgctxt "#43877"
+msgid "TV profile"
+msgstr "TV profili"
+
+msgctxt "#43880"
+msgid "Peak luminance (nits)"
+msgstr "Eng yuqori yorqinlik (nits)"
+
+msgctxt "#43881"
+msgid "Black level (nits)"
+msgstr "Qora darajasi (nits)"
+
+msgctxt "#43882"
+msgid "Target gamut"
+msgstr "TV rang qamrovi"
+
+msgctxt "#43883"
+msgid "Not configured"
+msgstr "Sozlanmagan"
+
+msgctxt "#43884"
+msgid "Edit TV profile"
+msgstr "TV profilini sozlash"
+
+msgctxt "#43923"
+msgid "Display EDID"
+msgstr "Dolby Vision EDID"

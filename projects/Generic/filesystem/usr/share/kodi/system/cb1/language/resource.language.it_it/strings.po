@@ -803,6 +803,14 @@ msgctxt "#41267"
 msgid "Neutralize dialogue normalization in supported DTS and DTS-HD passthrough streams."
 msgstr "Neutralizza la normalizzazione dei dialoghi nei flussi DTS e DTS-HD supportati in trasmissione diretta."
 
+msgctxt "#41268"
+msgid "Disable dialogue normalization for Dolby Digital Plus Atmos (experimental)"
+msgstr "Disattiva normalizzazione dialoghi per Dolby Digital Plus Atmos (sperimentale)"
+
+msgctxt "#41269"
+msgid "Neutralize dialogue normalization for the Atmos presentation in supported Dolby Digital Plus passthrough streams."
+msgstr "Neutralizza la normalizzazione dei dialoghi per la presentazione Atmos nei flussi Dolby Digital Plus supportati in trasmissione diretta."
+
 msgctxt "#41270"
 msgid "SDR output gamut"
 msgstr "Gamut di uscita SDR"
@@ -1589,7 +1597,7 @@ msgstr "Mappatura saturazione"
 
 msgctxt "#41705"
 msgid "Scanout container"
-msgstr "Contenitore di uscita"
+msgstr "Formato del buffer GPU"
 
 msgctxt "#41706"
 msgid "Sent codec"
@@ -1795,6 +1803,130 @@ msgctxt "#41756"
 msgid "Grayscale"
 msgstr "Scala di grigi"
 
+msgctxt "#41757"
+msgid "Requested"
+msgstr "Richiesto"
+
+msgctxt "#41758"
+msgid "Active"
+msgstr "Attivo"
+
+msgctxt "#41760"
+msgid "Auto · 10-bit preferred"
+msgstr "Auto · preferenza 10 bit"
+
+msgctxt "#41761"
+msgid "Useful bits"
+msgstr "Bit utili"
+
+msgctxt "#41762"
+msgid "Left eye"
+msgstr "Occhio sinistro"
+
+msgctxt "#41763"
+msgid "Right eye"
+msgstr "Occhio destro"
+
+msgctxt "#41764"
+msgid "Connection"
+msgstr "Connessione"
+
+msgctxt "#41765"
+msgid "Dolby Vision precision"
+msgstr "Dolby Vision · Precisione"
+
+msgctxt "#41766"
+msgid "Dolby Vision P20 · Unsupported format"
+msgstr "Dolby Vision P20 · Formato non supportato"
+
+msgctxt "#41770"
+msgid "Video Analyzer"
+msgstr "Analizzatore video"
+
+msgctxt "#41771"
+msgid "Overview"
+msgstr "Panoramica"
+
+msgctxt "#41772"
+msgid "Histogram"
+msgstr "Istogramma"
+
+msgctxt "#41773"
+msgid "Luminance"
+msgstr "Luminanza"
+
+msgctxt "#41774"
+msgid "Waveform"
+msgstr "Forma d’onda"
+
+msgctxt "#41775"
+msgid "Player Info"
+msgstr "Info lettore"
+
+msgctxt "#41776"
+msgid "Chromaticity"
+msgstr "Cromaticità"
+
+msgctxt "#41777"
+msgid "Peak"
+msgstr "Picco"
+
+msgctxt "#41778"
+msgid "Mean"
+msgstr "Media"
+
+msgctxt "#41779"
+msgid "Frame peak"
+msgstr "Picco fotogramma"
+
+msgctxt "#41780"
+msgid "Luma"
+msgstr "Luma"
+
+msgctxt "#41781"
+msgid "Input only"
+msgstr "Solo ingresso"
+
+msgctxt "#41782"
+msgid "Waiting for signal measurements"
+msgstr "In attesa delle misure"
+
+msgctxt "#41783"
+msgid "Highlight clipping"
+msgstr "Alte luci tagliate"
+
+msgctxt "#41784"
+msgid "Shadow clipping"
+msgstr "Ombre tagliate"
+
+msgctxt "#41785"
+msgid "Live"
+msgstr "Diretta"
+
+msgctxt "#41786"
+msgid "Freeze"
+msgstr "Blocca"
+
+msgctxt "#41787"
+msgid "RGB Overlay"
+msgstr "RGB sovrapposto"
+
+msgctxt "#41788"
+msgid "RGB Parade"
+msgstr "Parata RGB"
+
+msgctxt "#41789"
+msgid "Now"
+msgstr "Ora"
+
+msgctxt "#41790"
+msgid "Analysis unavailable"
+msgstr "Analisi non disponibile"
+
+msgctxt "#41791"
+msgid "No matching measurement"
+msgstr "Nessuna misura corrispondente"
+
 msgctxt "#42656"
 msgid "SDR Native"
 msgstr "SDR Nativo"
@@ -1888,24 +2020,24 @@ msgid "GPU load"
 msgstr "Carico GPU"
 
 msgctxt "#43852"
-msgid "Video output formats"
-msgstr "Formati di uscita video"
+msgid "HDMI formats by circuit"
+msgstr "Formati HDMI per circuito"
 
 msgctxt "#43857"
 msgid "Dolby Vision Master Reference format"
 msgstr "Formato Dolby Vision Master Reference"
 
 msgctxt "#43877"
-msgid "Display target"
-msgstr "Obiettivo del display"
+msgid "TV profile"
+msgstr "Profilo TV"
 
 msgctxt "#43878"
-msgid "Enter a peak from 50 to 10,000 nits and a black level from 0 to 0.5 nits."
-msgstr "Inserisci una luminanza di picco tra 50 e 10.000 nit e un livello del nero tra 0 e 0,5 nit."
+msgid "Enter a peak from 1 to 10,000 nits and a black level from 0 to 0.5 nits."
+msgstr "Inserisci un picco da 1 a 10.000 nit e un livello del nero da 0 a 0,5 nit."
 
 msgctxt "#43879"
-msgid "Used for Dolby Vision LLDV and HDR10 LLDV Reference."
-msgstr "Usato per Dolby Vision LLDV e HDR10 LLDV Reference."
+msgid "Shared by HDR10 LLDV Reference, Adaptive and CM4. LLDV uses the display EDID by default."
+msgstr "Profilo condiviso da HDR10 LLDV Reference, Adaptive e CM4. LLDV usa per impostazione predefinita l’EDID dello schermo."
 
 msgctxt "#43880"
 msgid "Peak luminance (nits)"
@@ -1924,12 +2056,12 @@ msgid "Not configured"
 msgstr "Non configurato"
 
 msgctxt "#43884"
-msgid "Edit display target"
-msgstr "Modifica obiettivo del display"
+msgid "Edit TV profile"
+msgstr "Modifica profilo TV"
 
 msgctxt "#43885"
-msgid "Stop playback before editing the display target."
-msgstr "Interrompi la riproduzione prima di modificare l’obiettivo del display."
+msgid "Stop playback before editing the TV profile."
+msgstr "Interrompi la riproduzione prima di modificare il profilo TV."
 
 msgctxt "#43900"
 msgid "Kodi menu output"
@@ -2018,3 +2150,19 @@ msgstr "Nessun formato Dolby Vision LLDV nativo è disponibile per questo displa
 msgctxt "#43921"
 msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
 msgstr "Dolby Vision LLDV 4:2:2 12 bit (sperimentale)"
+
+msgctxt "#43922"
+msgid "LLDV target"
+msgstr "Destinazione LLDV"
+
+msgctxt "#43923"
+msgid "Display EDID"
+msgstr "EDID dello schermo"
+
+msgctxt "#43924"
+msgid "Manual LLDV target requires at least 50 nits."
+msgstr "La destinazione LLDV manuale richiede almeno 50 nit."
+
+msgctxt "#43925"
+msgid "Remove the saved TV profile?"
+msgstr "Rimuovere il profilo TV salvato?"

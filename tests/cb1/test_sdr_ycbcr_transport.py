@@ -6,6 +6,8 @@ import subprocess
 import tempfile
 import unittest
 
+from test_native_video_source import body
+
 
 def method(source, name):
     match = re.search(r"^[^\n]*\b" + re.escape(name) + r"\([^;]*?\)\s*(?:const\s*)?\n\{", source, re.M)
@@ -26,8 +28,7 @@ class ConvertedSDRYCbCr(unittest.TestCase):
         header = (root / "xbmc/utils/DisplayInfo.h").read_text()
         cta = source[source.index("if (const auto* flags = di_edid_cta_get_flags(cta))"):
                      source.index("const di_cta_data_block* const* blocks")]
-        vendor = source.split("case DI_CTA_DATA_BLOCK_VENDOR_HDMI:", 1)[1].split(
-            "case DI_CTA_DATA_BLOCK_HDR10PLUS:", 1)[0].replace("break;", "")
+        vendor = body(source, "case DI_CTA_DATA_BLOCK_VENDOR_HDMI:").replace("break;", "")
         getters = "\n".join(re.search(r"^  bool " + name + r".*$", header, re.M)[0]
                             for name in ("SupportsYCbCr444", "SupportsYCbCr422", "SupportsHDMI10Bit", "HDMIWithoutRGBDeepColor"))
         # Capability bytes from the reported MRX1120 EDID, not its identifying fields.
@@ -59,7 +60,7 @@ const CTA* di_edid_cta_get_flags(const CTA* value){return value;}
 const Vendor* di_cta_data_block_get_vendor_hdmi(const Vendor* value){return value;}
 struct Display {
  bool m_ycbcr444=false,m_ycbcr422=false,m_hdmiVendorBlock=false,m_rgbDeepColor=false;
- bool m_rgb10Bit=false,m_ycbcr44410Bit=false;
+ bool m_rgb10Bit=false,m_ycbcr44410Bit=false,m_ycbcr44412Bit=false;
  GETTERS
  void Parse(const CTA* cta,const Vendor* block){CTA_CODE VENDOR_CODE}
 };
@@ -85,6 +86,53 @@ int main(){
                 .replace("VENDOR_CODE", vendor).replace("CTA_FLAGS", str(cta_flags))
                 .replace("DC_FLAGS", str(dc_flags)).replace("#include <cassert>", "#include <cassert>\n#include <initializer_list>"))
         self.compile_run(code)
+
+    def test_frl_needs_consistent_defined_rates_across_hdmi_forum_blocks(self):
+        root = Path(os.environ["KODI_NATIVE_SOURCE_TREE"]) / "xbmc/utils"
+        source = (root / "DisplayInfo.cpp").read_text()
+        header = (root / "DisplayInfo.h").read_text()
+        program = r"""
+#include <cassert>
+#include <optional>
+enum Tag { Forum, Sink };
+struct Block { struct { int max_frl_rate; } scds; };
+const Block* di_cta_data_block_get_vendor_hdmi_forum(const Block* b){return b;}
+const Block* di_cta_data_block_get_hdmi_sink_cap(const Block* b){return b;}
+struct Display {
+ std::optional<int> m_maxFrlRate;
+ int MaxFrlRate() const GETTER
+ void Add(Tag tag, const Block* block) {
+   const auto recordFrl = [this](int rate) RECORD;
+   switch (tag) {
+     case Forum: FORUM
+     case Sink: SINK
+   }
+ }
+};
+int main(){
+ assert(Display{}.MaxFrlRate()==0);
+ for(auto tag : {Forum, Sink}) {
+   const auto other = tag==Forum ? Sink : Forum;
+   for(int a=0;a<16;++a) {
+     const Block first{{a}};
+     Display d; d.Add(tag,&first);
+     const int valid = a>=1 && a<=6 ? a : 0;
+     assert(d.MaxFrlRate()==valid);
+     for(int b=0;b<16;++b) {
+       const Block next{{b}};
+       auto copy=d; copy.Add(other,&next); copy.Add(tag,&first);
+       assert(copy.MaxFrlRate()==(a==b ? valid : 0));
+     }
+     d.Add(other,nullptr);
+     assert(d.MaxFrlRate()==0);
+   }
+ }
+}
+"""
+        self.compile_run(program.replace("GETTER", body(header, "int MaxFrlRate()"))
+                         .replace("RECORD", body(source, "const auto recordFrl ="))
+                         .replace("FORUM", body(source, "case DI_CTA_DATA_BLOCK_VENDOR_HDMI_FORUM:"))
+                         .replace("SINK", body(source, "case DI_CTA_DATA_BLOCK_HDMI_SINK_CAP:")))
 
     def compile_run(self, code):
         with tempfile.TemporaryDirectory() as directory:
@@ -220,7 +268,7 @@ struct Context:CWinSystemGbm {
  bool m_cb1RestoringPreferences=false,m_dvStopPending=false,m_hdrConversion=true,m_sdrConversion=true;
  optional<uint64_t> m_hdr10AutoColorFormat=0,m_cb1BroadcastRange=2;
  State m_cb1ConnectorState;
- struct {struct {struct {int gamut=2;}sdr;}policy;unsigned hdr10Reference42212=0;}m_dvSelection;
+ struct {struct {struct {int gamut=2;}sdr;}policy;unsigned hdr10Reference42212=0;bool hdr10Reference44412{};}m_dvSelection;
  void SetHDR(void*){}
  optional<bool> signalOverride;
  void SetColorimetryForOutput(const int*,bool,optional<bool> yuv){signalOverride=yuv;}

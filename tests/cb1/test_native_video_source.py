@@ -19,8 +19,34 @@ def body(text, signature):
     return text[start:end]
 
 
+def build_geometry(root, engine):
+    """Use the production crop and zoom predicates in renderer probes."""
+    source = (engine / 'dvbridge_core.c').read_text()
+    start = source.index('bool dvbridge_geometry_raster(')
+    end = source.index('bool dvbridge_frame_area(', start)
+    code = root / 'geometry.c'
+    obj = root / 'geometry.o'
+    code.write_text('#include "dvbridge_core.h"\n#include <limits.h>\n'
+                    '#include <math.h>\n#include <string.h>\n' + source[start:end])
+    subprocess.run(['cc', '-std=gnu11', '-I'+str(engine), '-c', str(code), '-o', str(obj)],
+                   check=True)
+    return str(obj)
+
+
 def fixed_tone_peak(settings):
     return 'struct FixedTonePeak ' + body(settings, 'struct FixedTonePeak') + ';'
+
+
+# Fields read by DVProfile20.h and the native output policy in selector probes.
+SELECTOR_PICTURE = r'''struct VideoPicture
+{
+  struct {unsigned profile{};bool p20Dolby=false;} doviSourceInfo;
+  struct Epoch {int id=1;bool Valid() const {return id>0;}
+                bool operator==(const Epoch&) const=default;} doviSourceBinding;
+  struct {Epoch Binding() const{return {};} const void* Data() const{return this;}} doviMetadata;
+  std::string stereoMode;
+  StreamHdrType hdrType{};
+};'''
 
 
 def player_led_selector():

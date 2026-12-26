@@ -803,6 +803,14 @@ msgctxt "#41267"
 msgid "Neutralize dialogue normalization in supported DTS and DTS-HD passthrough streams."
 msgstr "Neutralizuje normalizację dialogów w obsługiwanych strumieniach DTS i DTS-HD przesyłanych bezpośrednio."
 
+msgctxt "#41268"
+msgid "Disable dialogue normalization for Dolby Digital Plus Atmos (experimental)"
+msgstr "Wyłącz normalizację dialogów dla Dolby Digital Plus Atmos (eksperymentalny)"
+
+msgctxt "#41269"
+msgid "Neutralize dialogue normalization for the Atmos presentation in supported Dolby Digital Plus passthrough streams."
+msgstr "Neutralizuje normalizację dialogów prezentacji Atmos w obsługiwanych strumieniach Dolby Digital Plus przesyłanych bezpośrednio."
+
 msgctxt "#41270"
 msgid "SDR output gamut"
 msgstr "Gamut wyjściowy SDR"
@@ -1589,7 +1597,7 @@ msgstr "Mapowanie nasycenia"
 
 msgctxt "#41705"
 msgid "Scanout container"
-msgstr "Kontener wyjściowy"
+msgstr "Format bufora GPU"
 
 msgctxt "#41706"
 msgid "Sent codec"
@@ -1795,6 +1803,130 @@ msgctxt "#41756"
 msgid "Grayscale"
 msgstr "Skala szarości"
 
+msgctxt "#41757"
+msgid "Requested"
+msgstr "Żądany"
+
+msgctxt "#41758"
+msgid "Active"
+msgstr "Aktywny"
+
+msgctxt "#41760"
+msgid "Auto · 10-bit preferred"
+msgstr "Auto · preferowane 10 bitów"
+
+msgctxt "#41761"
+msgid "Useful bits"
+msgstr "Bity użyteczne"
+
+msgctxt "#41762"
+msgid "Left eye"
+msgstr "Lewe oko"
+
+msgctxt "#41763"
+msgid "Right eye"
+msgstr "Prawe oko"
+
+msgctxt "#41764"
+msgid "Connection"
+msgstr "Połączenie"
+
+msgctxt "#41765"
+msgid "Dolby Vision precision"
+msgstr "Dolby Vision · Precyzja"
+
+msgctxt "#41766"
+msgid "Dolby Vision P20 · Unsupported format"
+msgstr "Dolby Vision P20 · Nieobsługiwany format"
+
+msgctxt "#41770"
+msgid "Video Analyzer"
+msgstr "Analizator wideo"
+
+msgctxt "#41771"
+msgid "Overview"
+msgstr "Przegląd"
+
+msgctxt "#41772"
+msgid "Histogram"
+msgstr "Histogram"
+
+msgctxt "#41773"
+msgid "Luminance"
+msgstr "Luminancja"
+
+msgctxt "#41774"
+msgid "Waveform"
+msgstr "Przebieg"
+
+msgctxt "#41775"
+msgid "Player Info"
+msgstr "Informacje o odtwarzaniu"
+
+msgctxt "#41776"
+msgid "Chromaticity"
+msgstr "Chromatyczność"
+
+msgctxt "#41777"
+msgid "Peak"
+msgstr "Szczyt"
+
+msgctxt "#41778"
+msgid "Mean"
+msgstr "Średnia"
+
+msgctxt "#41779"
+msgid "Frame peak"
+msgstr "Szczyt klatki"
+
+msgctxt "#41780"
+msgid "Luma"
+msgstr "Luma"
+
+msgctxt "#41781"
+msgid "Input only"
+msgstr "Tylko wejście"
+
+msgctxt "#41782"
+msgid "Waiting for signal measurements"
+msgstr "Oczekiwanie na pomiary"
+
+msgctxt "#41783"
+msgid "Highlight clipping"
+msgstr "Prześwietlenia"
+
+msgctxt "#41784"
+msgid "Shadow clipping"
+msgstr "Utrata cieni"
+
+msgctxt "#41785"
+msgid "Live"
+msgstr "Na żywo"
+
+msgctxt "#41786"
+msgid "Freeze"
+msgstr "Zatrzymaj"
+
+msgctxt "#41787"
+msgid "RGB Overlay"
+msgstr "Nakładka RGB"
+
+msgctxt "#41788"
+msgid "RGB Parade"
+msgstr "Parada RGB"
+
+msgctxt "#41789"
+msgid "Now"
+msgstr "Teraz"
+
+msgctxt "#41790"
+msgid "Analysis unavailable"
+msgstr "Analiza niedostępna"
+
+msgctxt "#41791"
+msgid "No matching measurement"
+msgstr "Brak pasującego pomiaru"
+
 msgctxt "#42656"
 msgid "SDR Native"
 msgstr "SDR Natywny"
@@ -1888,8 +2020,8 @@ msgid "GPU load"
 msgstr "Obciążenie GPU"
 
 msgctxt "#43852"
-msgid "Video output formats"
-msgstr "Formaty wyjścia wideo"
+msgid "HDMI formats by circuit"
+msgstr "Formaty HDMI według toru przetwarzania"
 
 msgctxt "#43857"
 msgid "Dolby Vision Master Reference format"
@@ -1902,3 +2034,31 @@ msgstr "Wyjście menu Kodi"
 msgctxt "#43921"
 msgid "Dolby Vision LLDV 4:2:2 12-bit (Experimental)"
 msgstr "Dolby Vision LLDV 4:2:2 12 bitów (eksperymentalne)"
+
+msgctxt "#43877"
+msgid "TV profile"
+msgstr "Profil TV"
+
+msgctxt "#43880"
+msgid "Peak luminance (nits)"
+msgstr "Jasność szczytowa (nits)"
+
+msgctxt "#43881"
+msgid "Black level (nits)"
+msgstr "Poziom czerni (nits)"
+
+msgctxt "#43882"
+msgid "Target gamut"
+msgstr "Gamut TV"
+
+msgctxt "#43883"
+msgid "Not configured"
+msgstr "Nie ustawiono"
+
+msgctxt "#43884"
+msgid "Edit TV profile"
+msgstr "Skonfiguruj profil TV"
+
+msgctxt "#43923"
+msgid "Display EDID"
+msgstr "EDID Dolby Vision"
