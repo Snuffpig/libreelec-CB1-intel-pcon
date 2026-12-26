@@ -47,10 +47,10 @@ struct Preferences {HDR10SourceMode hdr10Source=HDR10SourceMode::Native;};
 inline Preferences FrameOutputSettings(bool=false,bool=false){return {};}
 }
 struct Clock {
- double now=0,adjust=0;
+ double now=0,adjust=0; bool paused=false;
  double GetClock(){return now;}
  double GetClockSpeed(){return 1;}
- bool IsPaused(){return false;}
+ bool IsPaused() const {return paused;}
  void SetVsyncAdjust(double value){adjust=value;}
 };
 struct Gfx {double refresh=24,latencyMs=125;
@@ -69,7 +69,7 @@ struct CWinSystemGbmGLESContext:Window {
 }
 inline KODI::WINDOWING::GBM::CWinSystemGbmGLESContext window;
 struct CServiceBroker {static Window* GetWinSystem(){return &window;}};
-struct Renderer {bool HDR10AILookahead(){return false;} bool VideoBypassesFramebuffer(){return false;}};
+struct Renderer {bool bypass=false; bool HDR10AILookahead(){return false;} bool VideoBypassesFramebuffer(){return bypass;}};
 struct Port {void UpdateRenderBuffers(size_t,size_t,size_t){} void UpdateVideoRender(bool){}};
 struct Event {void notifyAll(){}};
 struct CRenderManager {
@@ -473,6 +473,55 @@ class CB1PresentationSyncTests(unittest.TestCase):
  return 0;''')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+
+    def test_paused_clock_does_not_calibrate_clock_sync(self):
+        result = run(r"""
+ constexpr double frame=1e6/24.0;
+ // CB1 async DV paused: turning physicalPhase off must not calibrate on the frozen clock.
+ {
+   window={};window.async=true;window.gfx.refresh=24;window.gfx.latencyMs=83.333;
+   CRenderManager r;r.m_fps=24;r.m_clockSync.m_enabled=true;r.m_clockSync.m_cb1Phase=true;
+   r.m_Queue[0].pts=10*frame;
+   r.m_Queue[1].pts=11*frame;r.m_Queue[1].duration=frame;
+   r.m_Queue[2].pts=12*frame;r.m_Queue[2].duration=frame;
+   r.m_queued.push_back(1);r.m_queued.push_back(2);
+   r.m_dvdClock.now=10*frame+5000;r.m_dvdClock.paused=true;
+   for(int i=0;i<40;++i){
+     g_nowNs=uint64_t((i+1)*11000000ULL);
+     r.m_presentstep=PRESENT_READY;
+     r.PrepareNextRender();
+   }
+   assert(r.m_clockSync.m_syncOffset==0 && r.m_dvdClock.adjust==0 && r.m_clockSync.m_errCount==0);
+ }
+ // Non-async matched-rate paused: pre-pause sync offset and vsync adjust survive pause and resume.
+ {
+   window={};window.async=false;window.gfx.refresh=24;window.gfx.latencyMs=41.667;
+   CRenderManager r;r.m_fps=24;r.m_clockSync.m_enabled=true;
+   r.m_clockSync.m_syncOffset=1000;r.m_dvdClock.adjust=-1000;
+   r.m_Queue[0].pts=10*frame;
+   r.m_Queue[1].pts=11*frame;r.m_Queue[1].duration=frame;
+   r.m_Queue[2].pts=12*frame;r.m_Queue[2].duration=frame;
+   r.m_queued.push_back(1);r.m_queued.push_back(2);
+   r.m_dvdClock.now=10*frame+5000;r.m_dvdClock.paused=true;
+   for(int i=0;i<40;++i){r.m_presentstep=PRESENT_READY;r.PrepareNextRender();}
+   r.m_dvdClock.paused=false;
+   r.m_presentstep=PRESENT_READY;r.PrepareNextRender();
+   assert(r.m_clockSync.m_syncOffset==1000 && r.m_dvdClock.adjust==-1000);
+ }
+ // VideoBypassesFramebuffer() renderer paused: isPaused is false, m_dvdClock.IsPaused() is true.
+ {
+   window={};window.async=false;window.gfx.refresh=24;window.gfx.latencyMs=41.667;
+   CRenderManager r;r.m_fps=24;r.renderer.bypass=true;r.m_clockSync.m_enabled=true;
+   r.m_clockSync.m_syncOffset=1000;r.m_dvdClock.adjust=-1000;
+   r.m_Queue[0].pts=10*frame;
+   r.m_Queue[1].pts=12*frame;r.m_Queue[1].duration=frame;
+   r.m_queued.push_back(1);
+   r.m_dvdClock.now=10*frame+5000;r.m_dvdClock.paused=true;
+   for(int i=0;i<40;++i){r.m_presentstep=PRESENT_READY;r.PrepareNextRender();}
+   assert(r.m_clockSync.m_syncOffset==1000 && r.m_dvdClock.adjust==-1000 && r.m_clockSync.m_errCount==0);
+ }
+""")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 if __name__ == '__main__':
     unittest.main()
