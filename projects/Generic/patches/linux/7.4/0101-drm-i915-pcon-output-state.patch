@@ -1,0 +1,24 @@
+From: Snuffpig <181518943+Snuffpig@users.noreply.github.com>
+Subject: [PATCH] drm/i915: report the HDMI format a DP converter sends
+
+CB1_OUTPUT_STATE gave the format sent into the converter. A converter
+that turns 4:4:4 into 4:2:0 was therefore shown as 4:4:4. Use the format
+chosen for the display instead. The two are the same without a converter.
+
+diff --git a/drivers/gpu/drm/i915/display/intel_atomic.c b/drivers/gpu/drm/i915/display/intel_atomic.c
+index 82f2ca8..c0c8001 100644
+--- a/drivers/gpu/drm/i915/display/intel_atomic.c
++++ b/drivers/gpu/drm/i915/display/intel_atomic.c
+@@ -124,10 +124,10 @@ static u32 intel_connector_output_state(const struct drm_connector_state *state)
+ 		return sample ?: intel_hdmi_output_state(pipe, false);
+ 	}
+ 
+-	/* A DP converter may change the downstream HDMI signal. */
++	/* A DP converter can change the format. Report what it sends on. */
+ 	if (state->connector->connector_type != DRM_MODE_CONNECTOR_DisplayPort)
+ 		return 0;
+-	switch (pipe->output_format) {
++	switch (pipe->sink_format) {
+ 	case INTEL_OUTPUT_FORMAT_RGB: pixel = CB1_RGB; break;
+ 	case INTEL_OUTPUT_FORMAT_YCBCR444: pixel = CB1_444; break;
+ 	case INTEL_OUTPUT_FORMAT_YCBCR420: pixel = CB1_420; break;

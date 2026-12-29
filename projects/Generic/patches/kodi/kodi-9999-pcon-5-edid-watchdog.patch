@@ -1,0 +1,91 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Snuffpig <181518943+Snuffpig@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 00:44:43 +0000
+Subject: [PATCH] VAAPI: keep the decoder while the display waits for its EDID
+
+The decoder restarted itself when no surface came free for two seconds.
+That replaced the stream which owns the wait for the EDID, and a Dolby
+Vision film stopped after a longer link drop.
+---
+ .../VideoPlayer/DVDCodecs/Video/VAAPI.cpp     | 19 +++++++++++++++++--
+ xbmc/windowing/gbm/TVLedEdidRecovery.h        |  9 +++++++++
+ 2 files changed, 26 insertions(+), 2 deletions(-)
+
+diff --git a/xbmc/cores/VideoPlayer/DVDCodecs/Video/VAAPI.cpp b/xbmc/cores/VideoPlayer/DVDCodecs/Video/VAAPI.cpp
+index 095cb54a90..82002fae3e 100644
+--- a/xbmc/cores/VideoPlayer/DVDCodecs/Video/VAAPI.cpp
++++ b/xbmc/cores/VideoPlayer/DVDCodecs/Video/VAAPI.cpp
+@@ -30,6 +30,7 @@
+ #ifdef HAVE_DVBRIDGE
+ #include "DVDVideoCodecFFmpeg.h"
+ #include "utils/DVBridgeDiagnosticLog.h"
++#include "windowing/gbm/TVLedEdidRecovery.h"
+ #endif
+ #ifdef CB1_HAS_HDR10_AI
+ #include "HDR10AIBuffers.h"
+@@ -1161,8 +1162,22 @@ CDVDVideoCodec::VCReturn CDecoder::Decode(AVCodecContext* avctx, AVFrame* pFrame
+       }
+     }
+ 
+-    if (!m_inMsgEvent.Wait(2000ms))
+-      break;
++#ifdef HAVE_DVBRIDGE
++    using Recovery = KODI::WINDOWING::GBM::CTVLedEdidRecovery;
++    const auto waits = Recovery::CommittedWaits();
++#endif
++    if (m_inMsgEvent.Wait(2000ms))
++      continue;
++
++#ifdef HAVE_DVBRIDGE
++    // Reopening here would replace the stream which owns the EDID wait.
++    if (Recovery::CommittedWaits() != waits)
++    {
++      CLog::Log(LOGINFO, "CB1 VAAPI: output held for TV-led EDID recovery");
++      continue;
++    }
++#endif
++    break;
+   }
+ 
+   CLog::Log(LOGERROR,
+diff --git a/xbmc/windowing/gbm/TVLedEdidRecovery.h b/xbmc/windowing/gbm/TVLedEdidRecovery.h
+index 3c64ed0493..ee795c380c 100644
+--- a/xbmc/windowing/gbm/TVLedEdidRecovery.h
++++ b/xbmc/windowing/gbm/TVLedEdidRecovery.h
+@@ -7,6 +7,7 @@
+ #pragma once
+ 
+ #include <algorithm>
++#include <atomic>
+ #include <cstddef>
+ #include <cstdint>
+ #include <vector>
+@@ -252,6 +253,11 @@ public:
+   bool Active(Cause cause) const { return m_deadline && m_cause == cause; }
+   bool Polling(uint64_t now) const { return now < m_deadline; }
+ 
++  // VAAPI can run out of output surfaces whilst the renderer holds the picture.
++  // Count only polls which actually defer it, so a stalled renderer cannot
++  // keep the decoder waiting indefinitely.
++  static uint64_t CommittedWaits() { return m_committedWaits.load(std::memory_order_relaxed); }
++
+   Result Inspect(uint32_t connector, uint64_t blob, const std::vector<uint8_t>& edid,
+                  bool supportsTVLed, uint64_t now)
+   {
+@@ -264,6 +270,8 @@ public:
+       if (blob && !(PauseRecovery() && blob == UINT64_MAX))
+         return Result::Failed;
+       m_sawAbsence = true;
++      if (Active(Cause::Committed))
++        m_committedWaits.fetch_add(1, std::memory_order_relaxed);
+       return Result::Waiting;
+     }
+ 
+@@ -279,6 +287,7 @@ private:
+   static constexpr uint64_t WINDOW_MS = 1800;
+   static constexpr uint64_t WAKE_MS = 5000;
+   static constexpr uint64_t PROBE_MS = 1000;
++  inline static std::atomic<uint64_t> m_committedWaits{};
+   Owner m_owner;
+   uint64_t m_recentUntil{};
+   uint64_t m_deadline{};
