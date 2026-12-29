@@ -21,6 +21,7 @@ HARNESS = r'''
 #define HAVE_DVBRIDGE 1
 #include "windowing/gbm/VideoFlipTiming.h"
 #define CB1_HAS_HDR10_AI 1
+#define HAS_GLES 1
 #include <cassert>
 #include "cores/VideoPlayer/DVDCodecs/Video/DVOutputTransport.h"
 #define CWinSystemGbmDVContext CWinSystemGbmGLESContext  // Kodi's GL/GLES context alias
@@ -61,6 +62,12 @@ namespace KODI::WINDOWING::GBM {
 struct CWinSystemGbmGLESContext:Window {
  std::optional<double> age;std::optional<std::pair<double,uint64_t>> presented;
  bool async=true,adaptive=false;
+ bool segment=false;
+ CB1::GeneratedDVCadence m_generatedCadence;
+ bool m_generatedOwner=false,m_generatedPhysical=false,queued=false;
+ bool GeneratedFirstDraw(){return m_generatedOwner && !m_generatedPhysical;}
+ bool GeneratedPageQueued(){return queued;}
+ bool GeneratedSegmentClock(){return segment;}
  bool CB1AsyncPlayback(){return async;}
  bool CB1AdaptiveScanout(){return adaptive;}
  std::optional<double> CB1PresentationAge(){return age;}
@@ -69,7 +76,7 @@ struct CWinSystemGbmGLESContext:Window {
 }
 inline KODI::WINDOWING::GBM::CWinSystemGbmGLESContext window;
 struct CServiceBroker {static Window* GetWinSystem(){return &window;}};
-struct Renderer {bool HDR10AILookahead(){return false;} bool VideoBypassesFramebuffer(){return false;}};
+struct Renderer {bool HDR10AILookahead(){return window.segment;} bool VideoBypassesFramebuffer(){return false;}};
 struct Port {void UpdateRenderBuffers(size_t,size_t,size_t){} void UpdateVideoRender(bool){}};
 struct Event {void notifyAll(){}};
 struct CRenderManager {
@@ -85,6 +92,7 @@ struct CRenderManager {
  struct Picture {double pts=0,duration=0;int presentmethod=0,presentfield=0;} m_Queue[8];
  std::deque<int> m_queued,m_discard,m_free;
  bool m_aiQueueReady=true,m_showVideo=true,m_aiFullscreenRequested=false,m_aiGuiReady=true;
+ bool m_aiSwitchPriming=false;
  bool m_cb1PresentPending=false;
  double m_aiStartPts=DVD_NOPTS_VALUE,m_displayLatency=0,m_presentpts=0,m_latencyTweak=0;
  float m_fps=24;
@@ -166,6 +174,9 @@ def program(tests):
     presentation = shipped('xbmc/utils/DVBridgePresentation.h')
     presentation = presentation.replace('inline uint64_t MonotonicNowNs()',
                                         'inline uint64_t SystemMonotonicNowNs()')
+    cadence = shipped('xbmc/utils/GeneratedDVCadence.h')
+    presentation += '\nnamespace DVBRIDGE { inline uint64_t MonotonicNowNs(); }\n'
+    presentation += cadence.replace('#include "DVBridgePresentation.h"', '')
     manager = shipped('xbmc/cores/VideoPlayer/VideoRenderers/RenderManager.cpp')
     source_mode = re.search(r'enum class HDR10SourceMode[^;]+;',
         shipped('xbmc/cores/VideoPlayer/DVDCodecs/Video/DVOutputSettings.h')).group()
@@ -251,6 +262,336 @@ class CB1PresentationSyncTests(unittest.TestCase):
  }
 """)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_gui_redraw_does_not_queue_the_same_pending_dv_picture(self):
+        # Exercise the shipped guard for both APIs. A new picture may reuse
+        # a slot after a seek or a stream switch. Its PTS alone is not a key.
+        binding = shipped('xbmc/cores/VideoPlayer/DVDCodecs/Video/DVMetadataBuffer.h')
+        src = 'struct SourceBinding ' + body(binding, 'struct SourceBinding') + ';'
+        guards = []
+        for api in ('GL', 'GLES'):
+            code = shipped(f'xbmc/windowing/gbm/WinSystemGbm{api}Context.cpp')
+            render = body(code, f'bool CWinSystemGbm{api}Context::RenderDVBridge(')
+            begin = render.index('if (m_cb1PageSource.Valid()')
+            guards.append(render[begin:render.index('return true;', begin) + len('return true;')])
+        self.assertEqual(*guards)
+        self.assertRuns(src + r"""
+ struct Player {
+   int speed = 1;
+   bool paused = false;
+   int GetPlaySpeed() const { return speed; }
+   bool IsPausedPlayback() const { return paused; }
+ } player;
+ auto* capturePlayer = &player;
+ struct State { bool dv = true; bool Captured() const { return dv; } } m_dvState;
+ struct Capture {
+   std::vector<int> requests;
+   const auto& TakeActive(int) const { return requests; }
+ } service;
+ auto* capture = &service;
+ std::vector<int> compositeRequests;
+ struct Layer { SourceBinding binding; } layer{{10, 394, 5}};
+ bool async = true;
+ auto CB1AsyncPlayback = [&]{ return async; };
+ auto defer = [&](SourceBinding m_cb1PageSource) {
+   GUARD
+   return false;
+ };
+ const auto page = layer.binding;
+ assert(defer(page));
+ for (auto next : {SourceBinding{10,395,5}, SourceBinding{11,394,5}, SourceBinding{10,394,6}})
+   assert(!defer(next));
+ player.paused=true; assert(!defer(page)); player.paused=false;
+ player.speed=2; assert(!defer(page)); player.speed=1;
+ m_dvState.dv=false; assert(!defer(page)); m_dvState.dv=true;
+ async=false; assert(!defer(page)); async=true;
+ compositeRequests.push_back(1); assert(!defer(page)); compositeRequests.clear();
+ service.requests.push_back(1); assert(!defer(page)); service.requests.clear();
+ capture=nullptr; assert(defer(page));
+ layer.binding={}; assert(!defer({}));
+""".replace('GUARD', guards[0].replace('KODI::RENDERING::CAPTURE::CaptureContent::VIDEO', '1')))
+
+    def test_24p_player_info_does_not_skip_then_repeat_within_one_scanout(self):
+        # 7430U, Linux 7.4. The first draw can wake the CPU late in the same
+        # refresh. The next frame is due at the next refresh, even in a 1 ms MKV.
+        self.assertRuns(r"""
+ constexpr double period=1e6*1001/24000;
+ for(double age : {0., 7000., 23938., 33468., 38800.}){
+   for(int late : {0, 1}){
+     window={};window.gfx.refresh=24000./1001;window.gfx.latencyMs=82.49;
+     window.age=age;
+     CRenderManager r;r.m_fps=24000.f/1001;r.m_clockSync.m_enabled=true;
+     r.m_Queue[0].pts=16390999;
+     r.m_Queue[1].pts=16433000;
+     r.m_Queue[2].pts=16475000;
+     r.m_Queue[3].pts=16517000;
+     r.m_queued={1,2,3};
+     r.m_dvdClock.now=r.m_Queue[1].pts-82490+age+late*period;
+     r.PrepareNextRender();
+     assert(r.m_presentstep==PRESENT_FLIP && r.m_presentsource==1+late);
+     if (!late){
+       window.age=500;
+       r.m_dvdClock.now+=period-age+500;
+       r.m_presentstep=PRESENT_READY;
+       r.PrepareNextRender();
+       assert(r.m_presentstep==PRESENT_FLIP && r.m_presentsource==2);
+     }
+   }
+ }
+""")
+
+    def test_generated_segment_keeps_kms_phase_across_recalibration(self):
+        # 7430U: a 10–11 ms wakeup after KMS must not turn a 41.7 ms
+        # scanout into a 31 ms lead when the eighth measurement arrives.
+        self.assertRuns(r"""
+ constexpr double period=1e6*1001/24000;
+ auto pts=[&](int i){return 1e6+1000*std::round(i*period/1000);};
+ for(double initial : {-19500., -period/2-250., -period/2+250.}){
+   window={};window.segment=true;window.gfx.refresh=24000./1001;
+   window.gfx.latencyMs=period/1000;
+   CRenderManager r;r.m_fps=24000.f/1001;r.m_clockSync.m_enabled=true;
+   for(int i=1;i<=8;i++){
+     r.m_clockSync.m_cb1Latency.Selected(-i,i*100000000ULL);
+     r.m_clockSync.m_cb1Latency.Completed(-i,i*100000000ULL+80000000);
+   }
+   r.m_clockSync.m_cb1LatencyActive=true;
+   assert(r.m_clockSync.m_cb1Latency.EstimateUs()==80000);
+   window.m_generatedCadence.Begin(1000000000ULL,std::llround(period*1000));
+   for(int i=0;i<64;i++){
+     uint64_t start=1000000000ULL+std::llround(i*period*1000);
+     window.presented=std::make_pair(pts(i),start);
+     r.m_presentsource=0;r.m_presentsourcePast=-1;
+     for(int j=0;j<=3;j++)r.m_Queue[j].pts=pts(i+j);
+     r.m_queued={1,2,3};
+     for(double age : {10494., 22200., 34000.}){
+       window.age=age;g_nowNs=start+uint64_t(age*1000);
+       r.m_dvdClock.now=1e6+i*period+initial+age;
+       r.m_presentstep=PRESENT_READY;
+       r.PrepareNextRender();
+       assert(r.m_presentsource==1 && r.m_QueueSkip==0);
+       assert((r.m_presentstep==PRESENT_FLIP)==(age==10494.));
+     }
+     assert(std::abs(r.m_displayLatency-period)<1);
+   }
+   assert(!r.m_clockSync.m_cb1Latency.EstimateUs());
+   window.segment=false;
+   for(int i=64;i<=72;i++){
+     uint64_t start=1000000000ULL+std::llround(i*period*1000);
+     window.presented=std::make_pair(pts(i),start);
+     window.age=10494;g_nowNs=start+10494000;
+     r.m_presentsource=0;r.m_presentsourcePast=-1;
+     for(int j=0;j<=3;j++)r.m_Queue[j].pts=pts(i+j);
+     r.m_queued={1,2,3};r.m_presentstep=PRESENT_READY;
+     r.m_dvdClock.now=1e6+i*period+10494;
+     r.PrepareNextRender();
+     assert(r.m_clockSync.m_cb1LatencyActive);
+     assert(bool(r.m_clockSync.m_cb1Latency.EstimateUs())==(i==72));
+   }
+   assert(std::abs(*r.m_clockSync.m_cb1Latency.EstimateUs()-(period-10494))<1);
+ }
+""")
+
+    def test_seek_audio_correction_interrupts_only_the_held_page(self):
+        self.assertRuns(r"""
+ using Event=CB1::GeneratedDVCadence::Event;
+ constexpr uint64_t T=41709000, base=11590235476923ULL;
+ for(bool corrected : {false,true}){
+   window={};window.segment=true;window.gfx.refresh=24000./1001;
+   window.gfx.latencyMs=81.2;
+   auto& cad=window.m_generatedCadence;
+   cad.Begin(base,T);
+   const auto deadline=cad.deadline;
+   CRenderManager r;r.m_fps=24000.f/1001;r.m_clockSync.m_enabled=true;
+   for(int i=0;i<4;i++)r.m_Queue[i].pts=16517000+i*41666;
+   r.m_Queue[1].pts=16558000;r.m_Queue[2].pts=16600000;r.m_Queue[3].pts=16642000;
+   r.m_queued={1,2,3};
+   auto tick=[&](double clock,uint64_t time,double age){
+     window.age=age;g_nowNs=time;r.m_dvdClock.now=clock;
+     r.m_presentstep=PRESENT_READY;r.PrepareNextRender();
+   };
+   tick(16496121,base-T+2363000,2363);
+   assert(r.m_presentsource==1);
+   if(corrected){
+     r.m_clockSync.m_errCount=30;r.m_clockSync.m_error=30*15902.;
+     tick(16277700,base+2226000,2226);
+     assert(r.m_presentsource==1);
+     assert(r.m_clockSync.m_errCount==1 && r.m_clockSync.m_syncOffset==0);
+   }
+   auto scan=[&](unsigned i,uint64_t prev,uint64_t release=0){
+     return cad.Observe(i,i+3,3,{prev,prev+10000000,prev+3000000,prev+T},prev+T,false,release);
+   };
+   assert(scan(220,base-T)==Event::Pending);
+   assert(scan(221,base,cad.TakeRelease(16558000))==Event::Pending);
+   assert(cad.pairs==1);
+   window.age.reset();g_nowNs=11590467275910ULL;r.m_dvdClock.now=16507263;
+   r.m_presentstep=PRESENT_READY;r.PrepareNextRender();
+   assert(r.m_presentsource==2);
+   const auto release=cad.TakeRelease(16600000);
+   if(corrected)assert(release>base+223000000 && release<base+224000000);
+   else assert(!release);
+   assert(!cad.TakeRelease(16600000));
+   const uint64_t prev=base+T,flip=prev+5*T;
+   CB1::CadenceTiming t{prev,prev+204804000,prev+191338000,flip};
+   auto late=cad,starved=cad,regressed=cad;
+   assert(late.Observe(222,225,3,{prev,g_nowNs+T,prev+191338000,g_nowNs+T+1},
+                       g_nowNs+T+1,false,release)==Event::Refuse);
+   assert(starved.Observe(222,224,3,t,flip,false,release)==Event::Refuse);
+   regressed.frontier=226;
+   assert(regressed.Observe(222,225,3,t,flip,false,release)==Event::Refuse);
+   const auto result=cad.Observe(222,225,3,t,flip,false,release);
+   if(!corrected){assert(result==Event::Refuse);continue;}
+   assert(result==Event::Pending && cad.pairs==0 && cad.deadline==deadline);
+   for(int i=0;i<24;i++)
+     assert(scan(223+i,flip+i*T)==(i==23?Event::Admit:Event::Pending));
+ }
+ // A real clock step cannot excuse a late wakeup once the head is due.
+ CB1::GeneratedDVCadence wake;
+ wake.Begin(base,T);
+ wake.Schedule(16496121,16558000,0,false,0);
+ g_nowNs=base;
+ wake.Schedule(16277700,16600000,222472,true,base);
+ g_nowNs=base+6*T;
+ assert(wake.Schedule(16570000,16600000,-1,false,0));
+ assert(!wake.TakeRelease(16600000));
+ g_nowNs=base+600000000;
+ wake.Schedule(16600001,16600000,-1,false,0);
+ const auto due=wake.TakeRelease(16600000);
+ assert(due==base+7*T);
+ assert(wake.Observe(221,224,3,{base,base+1,base+2,base+T},base+T)==Event::Pending);
+ assert(wake.Observe(222,225,3,{base+T,g_nowNs+2,g_nowNs+1,g_nowNs+3},g_nowNs+3,
+                     false,due)==Event::Refuse);
+""")
+
+    def test_resume_does_not_count_an_in_flight_preroll_as_playback(self):
+        self.assertRuns(r"""
+ using Event=CB1::GeneratedDVCadence::Event;
+ constexpr uint64_t T=41709000,b=12841414022060ULL;
+ for(bool preroll : {true,false}){
+   CB1::GeneratedDVCadence cad;
+   cad.Begin(b-T,T);cad.Pause(b-T);cad.Resume(b);
+   assert(cad.Observe(326,330,3,{0,b+2,preroll?b-1:b+1,b+T},b+T)==Event::Pending);
+   const auto result=cad.Observe(327,331,3,{b+T,b+2*T+1,b+2*T,b+3*T},b+3*T);
+   if(!preroll){assert(result==Event::Refuse);continue;}
+   assert(result==Event::Pending && cad.pairs==0);
+   assert(cad.Observe(328,332,3,{b+3*T,b+3*T+2,b+3*T+1,b+4*T},b+4*T)==Event::Pending);
+   assert(cad.pairs==1);
+ }
+ window={};window.segment=true;window.gfx.refresh=24000./1001;
+ window.gfx.latencyMs=83.417;window.queued=true;
+ CRenderManager r;r.m_fps=24000.f/1001;r.m_clockSync.m_enabled=true;
+ r.m_Queue[0].pts=26026000;r.m_Queue[1].pts=26068000;r.m_Queue[2].pts=26109000;
+ r.m_queued={1,2};r.m_dvdClock.now=25968769;
+ r.PrepareNextRender();
+ assert(r.m_presentsource==0);
+ window.age=2000;window.presented=std::make_pair(25984000.,b);
+ r.PrepareNextRender();
+ assert(r.m_presentsource==1);
+ window.age.reset();window.presented.reset();window.queued=false;
+ r.m_dvdClock.now=26110000;
+ r.PrepareNextRender();
+ assert(r.m_presentsource==2);
+""")
+
+    def test_resume_distinguishes_a_held_pts_from_a_late_first_pair(self):
+        self.assertRuns(r"""
+ using Event=CB1::GeneratedDVCadence::Event;
+ constexpr uint64_t T=41709000,b=19072315817609ULL;
+ for(double wait : {41986.,16073.,22.}){
+   CB1::GeneratedDVCadence cad;
+   cad.Begin(b-2*T,T);cad.Pause(b-2*T);cad.Resume(b-T);
+   const auto deadline=cad.deadline;
+   assert(cad.Observe(90,93,3,{b-T,b-T+2,b-T+1,b},b)==Event::Pending);
+   for(int control=1;control<=5;control++){
+     auto c=cad;
+     if(control==1)c.resumed=0;
+     if(control==2)c.pairs=1;
+     g_nowNs=b+11000000;
+     c.Schedule(3685497,3754000,control==5?0:wait,control==3,control==4?b-1:b);
+     g_nowNs=b+3*T;
+     c.Schedule(3754000,3754000,0,false,0);
+     assert(!c.TakeRelease(3754000));
+     assert(c.Observe(91,94,3,{b,b+58971000,b+45762000,b+2*T},g_nowNs)==Event::Refuse);
+   }
+   g_nowNs=b+11000000;
+   cad.Schedule(3685497,3754000,wait,false,b);
+   const uint64_t due=b+(wait>T/1000.?2:1)*T;
+   g_nowNs=due-1;
+   assert(cad.Schedule(3754000,3754000,-1,false,0));
+   g_nowNs=due+4000000;
+   assert(!cad.Schedule(3754000,3754000,-1,false,0));
+   const auto release=cad.TakeRelease(3754000);
+   assert(release==due && !cad.TakeRelease(3754000));
+   auto late=cad;
+   assert(late.Observe(91,94,3,{b,due+T-1,due+1,due+T},due+T,false,release)==Event::Refuse);
+   assert(cad.Observe(91,94,3,{b,due+17262000,due+4053000,due+T},due+T,false,release)==Event::Pending);
+   assert(!cad.pairs && cad.deadline==deadline);
+   for(unsigned i=0;i<24;i++){
+     const auto prev=due+(i+1)*T;
+     assert(cad.Observe(92+i,95+i,3,{prev,prev+2,prev+1,prev+T},prev+T)==
+            (i==23?Event::Admit:Event::Pending));
+   }
+ }
+""")
+
+    def test_quick_switch_draws_the_probed_head_before_catching_up(self):
+        self.assertRuns(r"""
+ for(bool first : {true,false}){
+   window={};window.segment=true;window.gfx.refresh=24000./1001;
+   window.async=false;window.gfx.latencyMs=125.125;
+   window.m_generatedOwner=true;window.m_generatedPhysical=!first;
+   CRenderManager r;r.m_fps=24000.f/1001;r.m_clockSync.m_enabled=true;
+   r.m_Queue[1].pts=2628000;r.m_Queue[2].pts=2669000;
+   r.m_Queue[3].pts=2711000;r.m_Queue[4].pts=2753000;
+   r.m_queued={1,2,3,4};
+   r.m_dvdClock.now=2460000;
+   r.PrepareNextRender();
+   assert(r.m_presentsource==0 && r.m_queued.size()==4);
+   r.m_dvdClock.now=2610731;
+   r.PrepareNextRender();
+   assert(r.m_presentsource==(first ? 1 : 3));
+ }
+""")
+
+    def test_switch_does_not_count_an_empty_async_slot_as_latency(self):
+        self.assertRuns(r"""
+ for(bool hot : {true,false}){
+   window={};window.segment=true;window.gfx.refresh=24000./1001;
+   window.async=false;window.gfx.latencyMs=0;
+   window.m_generatedOwner=true;window.m_generatedPhysical=true;
+   CRenderManager r;r.m_fps=24000.f/1001;r.m_clockSync.m_enabled=true;
+   r.m_aiSwitchPriming=hot;
+   r.m_Queue[0].pts=2628000;r.m_Queue[1].pts=2669000;
+   r.m_Queue[2].pts=2711000;r.m_Queue[3].pts=2753000;
+   r.m_queued={1,2,3};
+   r.m_dvdClock.now=2590000;
+   r.PrepareNextRender();
+   assert(r.m_presentsource==0 && r.m_aiSwitchPriming==hot);
+   r.m_dvdClock.now=2622110;
+   r.PrepareNextRender();
+   assert(r.m_presentsource==0 && r.m_aiSwitchPriming==hot);
+   r.m_dvdClock.now+=41708;
+   r.PrepareNextRender();
+   assert(r.m_presentsource==1 && !r.m_aiSwitchPriming);
+ }
+""")
+
+    def test_generated_rounded_pts_stay_on_the_same_refresh(self):
+        self.assertRuns(r"""
+ for(bool generated : {false,true}){
+   for(double lead : {-1200.,-235.,41900.,42150.,43700.}){
+     window={};window.segment=generated;window.gfx.refresh=24000./1001;
+     window.gfx.latencyMs=41.70833;window.age=11064.;
+     CRenderManager r;r.m_fps=24000.f/1001;r.m_clockSync.m_enabled=true;
+     r.m_Queue[0].pts=3378000;
+     r.m_Queue[1].pts=3420000;r.m_Queue[2].pts=3462000;r.m_Queue[3].pts=3503000;
+     r.m_queued={1,2,3};
+     r.m_dvdClock.now=3420000+lead-62562.5+*window.age;
+     r.PrepareNextRender();
+     const int expected=lead < (generated ? -1000 : 0) ? 0 : (lead>=(generated ? 43000 : 42000) ? 2 : 1);
+     assert(r.m_presentsource==expected);
+   }
+ }
+""")
 
     def test_matched_rate_shows_the_current_picture(self):
         # 24p on 24 Hz and 60p on 60 Hz: the shown picture starts with its audio.

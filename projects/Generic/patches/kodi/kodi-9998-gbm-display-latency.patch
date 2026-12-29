@@ -11,7 +11,7 @@ Subject: [PATCH] [GBM] Count the display latency from the last vblank on every
  3 files changed, 35 insertions(+), 5 deletions(-)
 
 diff --git a/xbmc/windowing/gbm/WinSystemGbm.cpp b/xbmc/windowing/gbm/WinSystemGbm.cpp
-index a3c10c8fcb..75d1c90d29 100644
+index 570df0c8df..25aa146f88 100644
 --- a/xbmc/windowing/gbm/WinSystemGbm.cpp
 +++ b/xbmc/windowing/gbm/WinSystemGbm.cpp
 @@ -18,6 +18,7 @@
@@ -39,7 +39,7 @@ index a3c10c8fcb..75d1c90d29 100644
  #ifndef HAVE_HDR_OUTPUT_METADATA
  // HDR structs is copied from linux include/linux/hdmi.h
  struct hdr_metadata_infoframe
-@@ -1756,6 +1760,32 @@ bool CWinSystemGbm::UseLimitedColor()
+@@ -1770,6 +1774,32 @@ bool CWinSystemGbm::UseLimitedColor()
    return !driverLimited && m_shaderColorRange == static_cast<int>(ColorRange::LIMITED);
  }
  
@@ -73,7 +73,7 @@ index a3c10c8fcb..75d1c90d29 100644
  {
    bool ret = m_DRM->SetActive(false);
 diff --git a/xbmc/windowing/gbm/WinSystemGbm.h b/xbmc/windowing/gbm/WinSystemGbm.h
-index 13caf703e7..5a32d405c3 100644
+index 090030bc4c..efae735d80 100644
 --- a/xbmc/windowing/gbm/WinSystemGbm.h
 +++ b/xbmc/windowing/gbm/WinSystemGbm.h
 @@ -160,6 +160,8 @@ public:
@@ -86,7 +86,7 @@ index 13caf703e7..5a32d405c3 100644
    std::shared_ptr<CDRMUtils> GetDrm() const { return m_DRM; }
  
 diff --git a/xbmc/windowing/gbm/WinSystemGbmEGLContext.cpp b/xbmc/windowing/gbm/WinSystemGbmEGLContext.cpp
-index 756b2162df..cded905bdb 100644
+index ff305299e6..1186c5ddda 100644
 --- a/xbmc/windowing/gbm/WinSystemGbmEGLContext.cpp
 +++ b/xbmc/windowing/gbm/WinSystemGbmEGLContext.cpp
 @@ -148,15 +148,13 @@ uint64_t ScanoutTime(int fd)

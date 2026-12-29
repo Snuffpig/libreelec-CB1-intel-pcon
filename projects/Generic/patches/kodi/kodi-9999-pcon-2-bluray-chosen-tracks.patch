@@ -97,7 +97,7 @@ index 7dc6733c46..72e567dd9e 100644
    static bool PlaneShows(const SPlane& plane);
    void OverlayFlush(SPlane& updated, int64_t pts);
 diff --git a/xbmc/cores/VideoPlayer/VideoPlayer.cpp b/xbmc/cores/VideoPlayer/VideoPlayer.cpp
-index 9c72a8136e..1e60675fcc 100644
+index cf157f082b..eea3cf00ac 100644
 --- a/xbmc/cores/VideoPlayer/VideoPlayer.cpp
 +++ b/xbmc/cores/VideoPlayer/VideoPlayer.cpp
 @@ -1458,7 +1458,34 @@ void CVideoPlayer::OpenDefaultStreams(bool reset)

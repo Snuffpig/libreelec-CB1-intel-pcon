@@ -4,7 +4,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/cb1/images/cb1-preview-version-dark.svg">
-  <img src="docs/cb1/images/cb1-preview-version-light.svg" alt="CB1-R2.3.1 · CB1 2.5" width="100%">
+  <img src="docs/cb1/images/cb1-preview-version-light.svg" alt="CB1-R2.3.2 · CB1 2.6" width="100%">
 </picture>
 
 ## Exceptional picture quality, made simple.
@@ -164,7 +164,6 @@ Dedicated community builds, separate from the main x86-64 image:
 
 - **Recommended minimum for native playback up to 4K60 and conversions below 30 fps** — AMD Ryzen 5 **3500U**, Intel **N100**, or better. Includes full FEL in TV-led Dolby Vision Master Reference
 - **More headroom for LLDV Reference (up to 30 fps) and demanding high-frame-rate conversions** — AMD Ryzen 3 **7330U**, Intel Core **i3-1315U**, or faster graphics.
-- **Not currently recommended** — [Intel Tiger Lake integrated graphics](https://github.com/CroqueMr/libreelec-CB1/issues/641) and [NVIDIA GeForce RTX 40 series GPUs](https://github.com/CroqueMr/libreelec-CB1/issues/461) due to unresolved playback compatibility issues on some systems.
   
 Native playback and converted playback have different GPU costs. 4K60 SDR conversion may exceed the N100’s headroom, particularly with the playback controls open. Native LLDV is limited to source rates up to 30 fps.
 

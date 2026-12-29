@@ -9,10 +9,10 @@ Subject: [PATCH] VideoPlayerVideo: keep the native width for near-square
  1 file changed, 8 insertions(+), 1 deletion(-)
 
 diff --git a/xbmc/cores/VideoPlayer/VideoPlayerVideo.cpp b/xbmc/cores/VideoPlayer/VideoPlayerVideo.cpp
-index a43704d580..32edb87a09 100644
+index 3c65950f01..2a32b3b0f5 100644
 --- a/xbmc/cores/VideoPlayer/VideoPlayerVideo.cpp
 +++ b/xbmc/cores/VideoPlayer/VideoPlayerVideo.cpp
-@@ -999,7 +999,14 @@ bool CVideoPlayerVideo::ProcessDecoderOutput(double &frametime, double &pts)
+@@ -1004,7 +1004,14 @@ bool CVideoPlayerVideo::ProcessDecoderOutput(double &frametime, double &pts)
      }
      else if (m_fForcedAspectRatio != 0.0f)
      {

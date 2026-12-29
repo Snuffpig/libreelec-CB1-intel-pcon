@@ -140,7 +140,7 @@ bool AwaitingCurveSwitch(unsigned){return false;}
 struct PlaybackNotification{static void HDR10Recovery(){}};
 struct GeneratedCurveSelection {uint64_t generation,revision,stream,binding,circuit,profile,profileRevision;bool operator==(const GeneratedCurveSelection&)const=default;};
 bool GeneratedRecoveryPending(uint64_t,uint64_t){assert(false);return false;}
-bool BeginGeneratedProbation(GeneratedCurveSelection){assert(false);return false;}
+bool BeginGeneratedProbation(GeneratedCurveSelection,bool){assert(false);return false;}
 uint64_t MasterFramePeriodNs(double){assert(false);return 0;}
 }
 namespace CB1 {struct GeneratedCurveAdmission{enum class Phase{Draw};};}
@@ -178,8 +178,14 @@ struct CDVBridgeGLES{
 struct Window{
  std::mutex m_dvCapabilityMutex;DVBRIDGE::Caps caps;DVBRIDGE::SourceBinding m_aiActivation;
  int m_aiPolicy=4,m_aiSelectionPolicy=4,m_dvImportGeometry=0;struct{int policy=1;}m_dvSelection;
+ // The isolated window has no GPU device or Kodi logger.
+ struct { bool Acquire() { return false; } } m_curveGpu;
+ struct CLog { static void Log(int, const char*) {} };
+ static constexpr int LOGINFO = 1;
  std::optional<DVBRIDGE::GeneratedCurveSelection> m_generatedOwner;
- bool m_generatedPhysical=false,m_generatedQualified=false;uint64_t m_generatedModel{},m_generatedEnd{};
+ bool m_generatedPage=false;
+ bool m_generatedPhysical=false,m_generatedQualified=false;
+ uint64_t m_generatedModel{},m_generatedEnd{};
  struct{void Begin(uint64_t,uint64_t){assert(false);}}m_generatedCadence;
  uint64_t GeneratedNow(){assert(false);return 0;}
  bool FinishGeneratedCadence(bool,const char*){assert(false);return false;}
@@ -189,18 +195,25 @@ struct Window{
  void RecordDVPlaybackFailure(DVBRIDGE::OutputReason reason,auto){if(!m_dvFatalConsumed)m_dvFatalReason=reason;}
  std::shared_ptr<CDVBridgeGLES::Context>m_dvContext=std::make_shared<CDVBridgeGLES::Context>();
  std::shared_ptr<CDVBridgeGLES>m_dvBridge=std::make_shared<CDVBridgeGLES>();
+ bool waitingEdid{};bool WaitForCommittedTVLedEdid(auto&&){return waitingEdid;}
  auto GetDVOutputCapabilities(const VideoPicture*,const DVBRIDGE::Preferences&){return caps;}
  bool PrepareDVOutputFrame(const VideoPicture&){return true;}bool BeginDVBridge(){return true;}
  bool PrepareHDR10AIQueue(const VideoPicture& picture,std::span<const CDVBridgeGLES::Layer> queue,bool end,bool paused,unsigned long presentationDeadline) QUEUE
 };
 int main(){using D=HDR10AISource::Decision;std::vector<CDVBridgeGLES::Layer> queue(1);VideoPicture picture;
  for(bool hlg:{false,true}){Window w;w.caps.isHLG=hlg;w.caps.isHDR10=!hlg;
+  w.m_generatedPage=true;w.m_generatedEnd=2;
+  CDVBridgeGLES::decision=D::Prepare;assert(!w.PrepareHDR10AIQueue(picture,queue,false,false,0));
+  w.m_generatedPage=false;
   CDVBridgeGLES::decision=D::Wait;assert(!w.PrepareHDR10AIQueue(picture,queue,false,false,0));assert(w.m_dvFatalReason==DVBRIDGE::OutputReason::None);
   CDVBridgeGLES::decision=D::Prepare;assert(w.PrepareHDR10AIQueue(picture,queue,false,false,0));
   CDVBridgeGLES::decision=D::Native;assert(!w.PrepareHDR10AIQueue(picture,queue,false,false,0));
   assert(w.m_dvFatalReason==DVBRIDGE::OutputReason::ActivationFailed);
   assert(!w.PrepareHDR10AIQueue(picture,queue,false,false,0));
  }
+ // The TV dropped its EDID for a moment: hold the picture, and record no failure.
+ Window away;away.caps.nativeDV=false;away.waitingEdid=true;assert(!away.PrepareHDR10AIQueue(picture,queue,false,false,0));
+ assert(away.m_dvFatalReason==DVBRIDGE::OutputReason::None);
  Window unavailable;unavailable.caps.nativeDV=false;assert(!unavailable.PrepareHDR10AIQueue(picture,queue,false,false,0));
  assert(unavailable.m_dvFatalReason==DVBRIDGE::OutputReason::NoDVTransport);
  Window stereo;stereo.caps.stereoSource=true;assert(stereo.PrepareHDR10AIQueue(picture,queue,false,false,0));
