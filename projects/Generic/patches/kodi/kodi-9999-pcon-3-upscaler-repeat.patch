@@ -1,0 +1,53 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Snuffpig <181518943+Snuffpig@users.noreply.github.com>
+Date: Mon, 28 Dec 2026 18:16:43 +0000
+Subject: [PATCH] VideoRenderers: keep upscaled pictures after a missed refresh
+
+The shader upscalers keep their output, so a picture shown for two refreshes
+is scaled once. For interlaced streams that arrive as whole pictures the frame
+rate is reported doubled and the repeats have to be learned. A single picture
+shown once cleared that, and the next one was then scaled twice.
+
+With CB1 NScale at 480 lines each pass takes about 21 ms. The extra one made
+the GPU miss another refresh, which cleared it again: two pictures in three
+stayed a refresh late until the next seek or pause.
+
+Forget the repeats only after eight pictures in a row without one.
+---
+ .../VideoRenderers/ShaderUpscalerRedraw.h         | 15 +++++++++++----
+ 1 file changed, 11 insertions(+), 4 deletions(-)
+
+diff --git a/xbmc/cores/VideoPlayer/VideoRenderers/ShaderUpscalerRedraw.h b/xbmc/cores/VideoPlayer/VideoRenderers/ShaderUpscalerRedraw.h
+index 9815bf7b5d..6d891a8c4f 100644
+--- a/xbmc/cores/VideoPlayer/VideoRenderers/ShaderUpscalerRedraw.h
++++ b/xbmc/cores/VideoPlayer/VideoRenderers/ShaderUpscalerRedraw.h
+@@ -24,18 +24,25 @@ struct UpscalerRepeat
+       repeated = true;
+     else
+     {
+-      previousRepeated = repeated;
++      if (repeated)
++        unrepeated = 0;
++      else if (unrepeated < FORGET_AFTER)
++        ++unrepeated;
+       repeated = false;
+       picture = image;
+     }
+     // Predict frequent re-presentation, then learn from actual buffer reuse if
+-    // the stream advertises a different cadence.
+-    return repeated || previousRepeated || (fps > 0 && refresh >= 1.5f * fps);
++    // the stream advertises a different cadence. One picture shown once is no
++    // change of cadence: after a missed refresh, scaling the next one twice
++    // would overload the GPU and miss another.
++    return repeated || unrepeated < FORGET_AFTER || (fps > 0 && refresh >= 1.5f * fps);
+   }
+ 
++  static constexpr unsigned int FORGET_AFTER{8};
+   uint64_t picture{};
+   bool repeated{};
+-  bool previousRepeated{};
++  // Pictures in a row that were presented only once
++  unsigned int unrepeated{FORGET_AFTER};
+ };
+ 
+ class ShaderUpscalerRedraw

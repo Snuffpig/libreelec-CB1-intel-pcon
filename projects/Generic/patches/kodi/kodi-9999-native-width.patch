@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Snuffpig <181518943+Snuffpig@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 09:28:44 +0000
+Subject: [PATCH] VideoPlayerVideo: keep the native width for near-square
+ pixels
+
+---
+ xbmc/cores/VideoPlayer/VideoPlayerVideo.cpp | 9 ++++++++-
+ 1 file changed, 8 insertions(+), 1 deletion(-)
+
+diff --git a/xbmc/cores/VideoPlayer/VideoPlayerVideo.cpp b/xbmc/cores/VideoPlayer/VideoPlayerVideo.cpp
+index 3c65950f01..2a32b3b0f5 100644
+--- a/xbmc/cores/VideoPlayer/VideoPlayerVideo.cpp
++++ b/xbmc/cores/VideoPlayer/VideoPlayerVideo.cpp
+@@ -1004,7 +1004,14 @@ bool CVideoPlayerVideo::ProcessDecoderOutput(double &frametime, double &pts)
+     }
+     else if (m_fForcedAspectRatio != 0.0f)
+     {
+-      m_picture.iDisplayWidth = (int) (m_picture.iDisplayHeight * m_fForcedAspectRatio);
++      // Avoid introducing a one-pixel resize when the container aspect implies square pixels.
++      const float width = m_picture.iDisplayHeight * m_fForcedAspectRatio;
++      if (m_picture.iDisplayHeight == m_picture.iHeight &&
++          MathUtils::FloatEquals(width, static_cast<float>(m_picture.iWidth), 0.5f))
++        m_picture.iDisplayWidth = m_picture.iWidth;
++      else
++        m_picture.iDisplayWidth = static_cast<unsigned int>(width);
++
+       if (m_picture.iDisplayWidth > m_picture.iWidth)
+       {
+         m_picture.iDisplayWidth =  m_picture.iWidth;

@@ -1,0 +1,190 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Snuffpig <181518943+Snuffpig@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 21:57:07 +0000
+Subject: [PATCH] GBM: auto-detect Intel CM11EB for generated curve GPU minimum
+
+---
+ xbmc/windowing/gbm/CurveGpuMinimum.h          | 99 +++++++++++++++++++
+ .../windowing/gbm/WinSystemGbmGLESContext.cpp |  7 ++
+ xbmc/windowing/gbm/WinSystemGbmGLESContext.h  |  2 +
+ 3 files changed, 108 insertions(+)
+ create mode 100644 xbmc/windowing/gbm/CurveGpuMinimum.h
+
+diff --git a/xbmc/windowing/gbm/CurveGpuMinimum.h b/xbmc/windowing/gbm/CurveGpuMinimum.h
+new file mode 100644
+index 0000000000..f1538f3423
+--- /dev/null
++++ b/xbmc/windowing/gbm/CurveGpuMinimum.h
+@@ -0,0 +1,99 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++#pragma once
++
++#include <fcntl.h>
++#include <unistd.h>
++#include <fstream>
++#include <iomanip>
++#include <string>
++
++namespace CB1
++{
++// Use the Intel CM11EB family from the PCON allowlist. Leave other devices, limits and the CB1 admission policy alone.
++// The render thread owns the generated selection. Never poll sysfs in the frame loop.
++class CurveGpuMinimum
++{
++public:
++  explicit CurveGpuMinimum(std::string root = "") : m_root(root), m_board(DetectBoard())
++  {
++    if (m_board)
++      Restore();
++  }
++  bool Applies() const { return m_board; }
++  CurveGpuMinimum(const CurveGpuMinimum&) = delete;
++  CurveGpuMinimum& operator=(const CurveGpuMinimum&) = delete;
++  ~CurveGpuMinimum() { Release(); }
++
++  bool Acquire()
++  {
++    if (m_owned || !m_board ||
++        Read(MIN) != 100 || Read(MAX) < 900)
++      return false;
++    // A Kodi restart must also recover the default after an abnormal exit.
++    int fd = open((m_root + FLAG).c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
++    if (fd < 0)
++      return false;
++    close(fd);
++    m_owned = true;
++    if (Write(900))
++      return true;
++    Release();
++    return false;
++  }
++
++  bool Release()
++  {
++    if (!m_owned)
++      return false;
++    if (!Restore())
++      return false;
++    m_owned = false;
++    return true;
++  }
++
++private:
++  static constexpr auto MIN = "/sys/class/drm/card0/gt/gt0/rps_min_freq_mhz";
++  static constexpr auto MAX = "/sys/class/drm/card0/gt/gt0/rps_max_freq_mhz";
++  static constexpr auto FLAG = "/run/cb1-nuc11-curve-900";
++  const std::string m_root;
++  const bool m_board;
++  bool m_owned{false};
++
++  int Read(const char* path) const
++  {
++    std::ifstream in(m_root + path);
++    int value;
++    if (in >> std::setbase(0) >> value)
++      return value;
++    return -1;
++  }
++  bool DetectBoard() const
++  {
++    std::string vendor, name;
++    std::ifstream mode(m_root + "/sys/module/i915/parameters/dv_pcon");
++    int pcon = 0;
++    return (mode >> pcon) && pcon != 0 &&
++           std::getline(std::ifstream(m_root + "/sys/class/dmi/id/board_vendor"), vendor) &&
++           std::getline(std::ifstream(m_root + "/sys/class/dmi/id/board_name"), name) &&
++           vendor.find("Intel Corporation") != std::string::npos &&
++           name.find("CM11EB") != std::string::npos &&
++           Read("/sys/class/drm/card0/device/vendor") == 0x8086;
++  }
++  bool Write(int value) const
++  {
++    std::ofstream out(m_root + MIN);
++    out << value << '\n';
++    out.close();
++    return out.good() && Read(MIN) == value;
++  }
++  bool Restore()
++  {
++    if (access((m_root + FLAG).c_str(), F_OK) != 0)
++      return false;
++    const int current = Read(MIN);
++    if (current < 0 || (current == 900 && !Write(100)))
++      return false;
++    return unlink((m_root + FLAG).c_str()) == 0;
++  }
++};
++}
+diff --git a/xbmc/windowing/gbm/WinSystemGbmGLESContext.cpp b/xbmc/windowing/gbm/WinSystemGbmGLESContext.cpp
+index d5f596fcc5..1d2fb53291 100644
+--- a/xbmc/windowing/gbm/WinSystemGbmGLESContext.cpp
++++ b/xbmc/windowing/gbm/WinSystemGbmGLESContext.cpp
+@@ -1656,6 +1656,7 @@ void CWinSystemGbmGLESContext::PresentFrame(bool rendered, bool videoLayer)
+                                              m_dvBridge->PendingSelectionRevision()));
+       if (generatedTransport)
+       {
++        m_curveGpu.Release();
+         m_generatedOwner.reset();
+         m_generatedPhysical = m_generatedQualified = false;
+       }
+@@ -4018,6 +4019,7 @@ bool CWinSystemGbmGLESContext::FinishGeneratedCadence(bool admitted, const char*
+   const auto verdict=DVBRIDGE::FinishGeneratedProbation(owner,admitted);
+   if (!admitted || verdict==DVBRIDGE::GeneratedVerdict::Stale)
+   {
++    m_curveGpu.Release();
+     m_generatedOwner.reset();
+     m_generatedPhysical=false;
+   }
+@@ -4059,6 +4061,7 @@ bool CWinSystemGbmGLESContext::PollGeneratedCadence()
+   if (owner.generation!=CServiceBroker::GetDataCacheCore().GetVideoProcessingGeneration() ||
+       owner.revision!=DVBRIDGE::FrameOutputSettings(plus,false).revision)
+   {
++    m_curveGpu.Release();
+     m_generatedOwner.reset();
+     m_generatedPhysical=false;
+     return true;
+@@ -4279,6 +4282,8 @@ bool CWinSystemGbmGLESContext::PrepareHDR10AIQueue(const VideoPicture& picture,
+           RejectGeneratedDVCurve(picture,preferences,"prior-receipt");
+           return false;
+         }
++        if (owner.profile && m_curveGpu.Acquire())
++          CLog::Log(LOGINFO, "CB1 custom curve GPU minimum 900 MHz");
+         m_generatedOwner=owner;
+         m_generatedPhysical=m_generatedQualified=false;
+         m_generatedModel=0;
+@@ -6821,6 +6826,7 @@ bool CWinSystemGbmGLESContext::StopDVBridgePlayback()
+   TraceHDMI(false);
+   m_tvLedEdidRecovery.Stop(m_dvState.Captured() && m_dvBridge && !m_dvBridge->PlayerLed());
+ #ifdef CB1_HAS_HDR10_AI
++  m_curveGpu.Release();
+   m_pilotSource.reset();
+ #endif
+   if (!m_dvStopPending && DVBRIDGE::BetaExtensiveDiagnosticsEnabled())
+@@ -6863,6 +6869,7 @@ bool CWinSystemGbmGLESContext::StopDVBridgePlayback()
+ bool CWinSystemGbmGLESContext::EndDVBridge()
+ {
+ #ifdef CB1_HAS_HDR10_AI
++  m_curveGpu.Release();
+   m_pilotSource.reset();
+ #endif
+   const bool traceRestore = m_dvState.Captured() && DVBRIDGE::BetaExtensiveDiagnosticsEnabled();
+diff --git a/xbmc/windowing/gbm/WinSystemGbmGLESContext.h b/xbmc/windowing/gbm/WinSystemGbmGLESContext.h
+index 73b4f4a672..5cecda5056 100644
+--- a/xbmc/windowing/gbm/WinSystemGbmGLESContext.h
++++ b/xbmc/windowing/gbm/WinSystemGbmGLESContext.h
+@@ -31,6 +31,7 @@
+ #include "utils/DVBridgePresentation.h"
+ #ifdef CB1_HAS_HDR10_AI
+ #include "utils/GeneratedDVCadence.h"
++#include "CurveGpuMinimum.h"
+ #endif
+ #endif
+ 
+@@ -221,6 +222,7 @@ public:
+     std::optional<CDVBridgeGLES::Layer> pilotSource;
+     uint64_t release{};
+   };
++  CB1::CurveGpuMinimum m_curveGpu;
+   std::optional<DVBRIDGE::GeneratedCurveSelection> m_generatedOwner;
+   std::optional<GeneratedPage> m_generatedPage;
+   std::optional<CDVBridgeGLES::Layer> m_pilotSource;
