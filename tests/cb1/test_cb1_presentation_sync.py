@@ -48,10 +48,10 @@ struct Preferences {HDR10SourceMode hdr10Source=HDR10SourceMode::Native;};
 inline Preferences FrameOutputSettings(bool=false,bool=false){return {};}
 }
 struct Clock {
- double now=0,adjust=0;
+ double now=0,adjust=0; bool paused=false;
  double GetClock(){return now;}
  double GetClockSpeed(){return 1;}
- bool IsPaused(){return false;}
+ bool IsPaused() const {return paused;}
  void SetVsyncAdjust(double value){adjust=value;}
 };
 struct Gfx {double refresh=24,latencyMs=125;
@@ -61,7 +61,7 @@ struct Window {virtual ~Window()=default;Gfx gfx;Gfx& GetGfxContext(){return gfx
 namespace KODI::WINDOWING::GBM {
 struct CWinSystemGbmGLESContext:Window {
  std::optional<double> age;std::optional<std::pair<double,uint64_t>> presented;
- bool async=true,adaptive=false;
+ bool async=true,adaptive=false,pending=false;
  bool segment=false;
  CB1::GeneratedDVCadence m_generatedCadence;
  bool m_generatedOwner=false,m_generatedPhysical=false,queued=false;
@@ -69,6 +69,7 @@ struct CWinSystemGbmGLESContext:Window {
  bool GeneratedPageQueued(){return queued;}
  bool GeneratedSegmentClock(){return segment;}
  bool CB1AsyncPlayback(){return async;}
+ bool HasPendingCB1VideoPresentation() const {return pending;}
  bool CB1AdaptiveScanout(){return adaptive;}
  std::optional<double> CB1PresentationAge(){return age;}
  std::optional<std::pair<double,uint64_t>> CB1PresentedPicture(){return presented;}
@@ -76,7 +77,7 @@ struct CWinSystemGbmGLESContext:Window {
 }
 inline KODI::WINDOWING::GBM::CWinSystemGbmGLESContext window;
 struct CServiceBroker {static Window* GetWinSystem(){return &window;}};
-struct Renderer {bool HDR10AILookahead(){return window.segment;} bool VideoBypassesFramebuffer(){return false;}};
+struct Renderer {bool bypass=false; bool HDR10AILookahead(){return window.segment;} bool VideoBypassesFramebuffer(){return bypass;}};
 struct Port {void UpdateRenderBuffers(size_t,size_t,size_t){} void UpdateVideoRender(bool){}};
 struct Event {void notifyAll(){}};
 struct CRenderManager {
@@ -214,6 +215,77 @@ class CB1PresentationSyncTests(unittest.TestCase):
     def assertRuns(self, tests):
         result = run(CHECK + tests)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_native_sync_handoff_does_not_skip_a_future_picture(self):
+        self.assertRuns(r"""
+ // At 23.976 Hz the blocking playlist page just drained the one-ahead queue.
+ // Test the main source: the first discard becomes a blend slot without
+ // incrementing the skip counter.
+ enum Case { Steady, Pending, Startup, Generated, OtherRate, Seek, Late, Forced,
+             NoSamples, Playlist, Uneven, Paused, CpuReserve, TwoPeriods, LongerLatency };
+ for (Case c : {Steady, Pending, Startup, Generated, OtherRate, Seek, Late, Forced,
+                NoSamples, Playlist, Uneven, Paused, CpuReserve, TwoPeriods, LongerLatency}) {
+   window={}; window.async=false; window.gfx.refresh=24000./1001;
+   const double period=1e6/window.gfx.refresh;
+   window.gfx.latencyMs=2*period/1000;
+   CRenderManager r; r.m_fps=window.gfx.refresh;
+   r.m_clockSync.m_enabled=true;
+   r.m_clockSync.m_cb1Phase=true;
+   r.m_clockSync.m_cb1LatencyActive=true;
+   const auto latency=c==TwoPeriods ? 82734000 : c==LongerLatency ? 90000000 : 31000000;
+   for (int i=1;i<=12;++i) {
+     r.m_clockSync.m_cb1Latency.Selected(-i,i*100000000ULL);
+     r.m_clockSync.m_cb1Latency.Completed(-i,i*100000000ULL+latency);
+   }
+   r.m_Queue[0].pts=30030000; r.m_Queue[1].pts=30071700;
+   r.m_Queue[2].pts=30113411; r.m_Queue[3].pts=30155122;
+   r.m_queued={1,2,3}; r.m_dvdClock.now=30051574;
+   switch (c) {
+     case Steady: case LongerLatency: break;
+     case Pending: window.pending=true; break;
+     case Startup: r.m_clockSync.m_cb1Phase=false; break;
+     case Generated: r.m_clockSync.m_cb1LatencyActive=false; break;
+     case OtherRate: r.m_fps=25; break;
+     case Seek: r.m_Queue[0].pts-=period; break;
+     case Late: r.m_dvdClock.now+=period; break;
+     case Forced: r.m_forceNext=true; break;
+     case NoSamples: r.m_clockSync.m_cb1Latency.Reset(); break;
+     case Playlist:
+       r.m_dvdClock.now=859554358;
+       r.m_Queue[0].pts=859525311; r.m_Queue[1].pts=859567011;
+       r.m_Queue[2].pts=859608722; r.m_Queue[3].pts=859650433;
+       break;
+     case Uneven: r.m_Queue[2].pts-=5000; break;
+     case Paused: r.m_dvdClock.paused=true; break;
+     case CpuReserve: window.gfx.latencyMs=3*period/1000; break;
+     case TwoPeriods: r.m_dvdClock.now=30010573; break;
+   }
+   r.PrepareNextRender();
+   if (c==Paused) { assert(r.m_presentsource==1 && r.m_presentsourcePast==0); continue; }
+   if (c==CpuReserve) { assert(r.m_presentsource==3); continue; }
+   if (c==TwoPeriods) {
+     assert(r.m_presentsource==1 && std::abs(r.m_presentpts-30071700+82734)<1);
+     continue;
+   }
+   if (c==LongerLatency) assert(std::abs(r.m_presentpts-30113411+2*period)<1);
+   if (c!=Steady && c!=Playlist) { assert(r.m_presentsource==2); continue; }
+   assert(r.m_presentsource==1 && r.m_presentpts>r.m_Queue[0].pts-31000);
+   assert(r.m_presentsourcePast==-1 && r.m_queued.front()==2);
+   assert(!r.m_clockSync.m_cb1LatencyActive && !r.m_clockSync.m_cb1Phase);
+   window.async=true;
+   if (c==Steady) {
+     // Before the first fence, the next picture becomes due between 9 and 10 ms.
+     window.pending=true; r.m_dvdClock.now+=9000;
+     r.PrepareNextRender();
+     assert(r.m_presentsource==1);
+     r.m_dvdClock.now+=1000;
+   } else {
+     window.age=10000; r.m_dvdClock.now+=period;
+   }
+   r.PrepareNextRender();
+   assert(r.m_presentsource==2 && r.m_presentsourcePast==-1);
+ }
+""")
 
     def test_native_24p60_with_one_and_two_refresh_render_costs(self):
         # Feed back the selected PTS and the previous flip's completion. The
@@ -737,6 +809,123 @@ class CB1PresentationSyncTests(unittest.TestCase):
  return 0;''')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+
+    def test_first_motion_after_long_still_uses_one_refresh_lead(self):
+        result = run(r"""
+ auto check_case = [](double hz, double fps, double prevPts, double nextPts,
+                      double clockNow, bool pending, bool hasEst,
+                      std::optional<double> age, bool expectPick,
+                      bool segment = false, double held = 400000.0) {
+   const double T = 1e6 / hz;
+   window = {};
+   window.async = true;
+   window.pending = pending;
+   window.segment = segment;
+   window.age = age;
+   window.gfx.refresh = hz;
+   window.gfx.latencyMs = 2.0 * T / 1000.0;
+   window.presented = std::make_pair(prevPts, 1000000000ULL);
+   g_nowNs = uint64_t(1000000000.0 + held * 1000.0);
+   CRenderManager r;
+   r.m_fps = float(fps);
+   r.m_clockSync.m_enabled = true;
+   r.m_clockSync.m_cb1Phase = true;
+   if (hasEst) {
+     for (int i = 0; i < 10; ++i) {
+       r.m_clockSync.m_cb1Latency.Selected(i * T, 1000000000ULL + uint64_t(i * T * 1000.0));
+       r.m_clockSync.m_cb1Latency.Completed(i * T, 1000000000ULL + uint64_t((i + 2) * T * 1000.0));
+     }
+   }
+   r.m_Queue[0].pts = prevPts; r.m_Queue[0].duration = T;
+   r.m_presentsource = 0;
+   r.m_Queue[1].pts = nextPts; r.m_Queue[1].duration = T;
+   r.m_Queue[2].pts = nextPts + T; r.m_Queue[2].duration = T;
+   r.m_queued.push_back(1); r.m_queued.push_back(2);
+   r.m_dvdClock.now = clockNow;
+   r.m_presentstep = PRESENT_READY;
+   r.PrepareNextRender();
+   const bool picked = (r.m_presentstep == PRESENT_FLIP && r.m_Queue[r.m_presentsource].pts == nextPts);
+   assert(picked == expectPick);
+ };
+ constexpr double T60 = 1e6 / 60.0;
+ constexpr double T5994 = 1e6 / (60000.0 / 1001.0);
+ constexpr double T24 = 1e6 / (24000.0 / 1001.0);
+ constexpr double T50 = 1e6 / 50.0;
+ // 60.000 Hz long still, nothing pending: waits at -1.6T, picks at -1.4T.
+ check_case(60.0, 60.0, 0.0, 417000.0, 417000.0 - 1.6 * T60, false, false, std::nullopt, false);
+ check_case(60.0, 60.0, 0.0, 417000.0, 417000.0 - 1.4 * T60, false, false, std::nullopt, true);
+ // 59.94 Hz long still, nothing pending: waits at -1.6T, picks at -1.4T.
+ check_case(60000.0 / 1001.0, 60000.0 / 1001.0, 0.0, 417000.0, 417000.0 - 1.6 * T5994, false, false, std::nullopt, false);
+ check_case(60000.0 / 1001.0, 60000.0 / 1001.0, 0.0, 417000.0, 417000.0 - 1.4 * T5994, false, false, std::nullopt, true);
+ // Guards: pending presentation, immediate start, measured latency, fresh age, non-60Hz, non-1:1 keep 2-refresh lead.
+ check_case(60.0, 60.0, 0.0, 417000.0, 417000.0 - 1.6 * T60, true, false, std::nullopt, true);
+ check_case(60.0, 60.0, 0.0, T60, T60 - 1.6 * T60, false, false, std::nullopt, true, false, T60);
+ // A 400 ms opening hold can end at an adjacent PTS. A seek or a redraw can also be fresh.
+ for(double prev:{0.0,400000.0}){
+   check_case(60,60,prev,417000,417000-1.6*T60,false,false,std::nullopt,false,false,400000);
+   check_case(60,60,prev,417000,417000-1.4*T60,false,false,std::nullopt,true,false,400000);
+   for(double held:{-T60,T60,2.0*T60})
+     check_case(60,60,prev,417000,417000-1.6*T60,false,false,std::nullopt,true,false,held);
+ }
+ check_case(60.0, 60.0, 0.0, 417000.0, 417000.0 - 1.6 * T60, false, true, std::nullopt, true);
+ check_case(60.0, 60.0, 0.0, 417000.0, 417000.0 - 1.6 * T60, false, false, 4000.0, true);
+ check_case(24000.0 / 1001.0, 24000.0 / 1001.0, 0.0, 500000.0, 500000.0 - 1.6 * T24, false, false, std::nullopt, true);
+ check_case(50.0, 50.0, 0.0, 500000.0, 500000.0 - 1.6 * T50, false, false, std::nullopt, true);
+ check_case(60.0, 24.0, 0.0, 417000.0, 417000.0 - 1.6 * T60, false, false, std::nullopt, true);
+ // A generated page queue counts its own depth, so its lead is left alone.
+ check_case(60.0, 60.0, 0.0, 417000.0, 417000.0 - 1.6 * T60, false, false, std::nullopt, true, true);
+ return 0;
+""")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_paused_clock_does_not_calibrate_clock_sync(self):
+        result = run(r"""
+ constexpr double frame=1e6/24.0;
+ // CB1 async DV paused: turning physicalPhase off must not calibrate on the frozen clock.
+ {
+   window={};window.async=true;window.gfx.refresh=24;window.gfx.latencyMs=83.333;
+   CRenderManager r;r.m_fps=24;r.m_clockSync.m_enabled=true;r.m_clockSync.m_cb1Phase=true;
+   r.m_Queue[0].pts=10*frame;
+   r.m_Queue[1].pts=11*frame;r.m_Queue[1].duration=frame;
+   r.m_Queue[2].pts=12*frame;r.m_Queue[2].duration=frame;
+   r.m_queued.push_back(1);r.m_queued.push_back(2);
+   r.m_dvdClock.now=10*frame+5000;r.m_dvdClock.paused=true;
+   for(int i=0;i<40;++i){
+     g_nowNs=uint64_t((i+1)*11000000ULL);
+     r.m_presentstep=PRESENT_READY;
+     r.PrepareNextRender();
+   }
+   assert(r.m_clockSync.m_syncOffset==0 && r.m_dvdClock.adjust==0 && r.m_clockSync.m_errCount==0);
+ }
+ // Non-async matched-rate paused: pre-pause sync offset and vsync adjust survive pause and resume.
+ {
+   window={};window.async=false;window.gfx.refresh=24;window.gfx.latencyMs=41.667;
+   CRenderManager r;r.m_fps=24;r.m_clockSync.m_enabled=true;
+   r.m_clockSync.m_syncOffset=1000;r.m_dvdClock.adjust=-1000;
+   r.m_Queue[0].pts=10*frame;
+   r.m_Queue[1].pts=11*frame;r.m_Queue[1].duration=frame;
+   r.m_Queue[2].pts=12*frame;r.m_Queue[2].duration=frame;
+   r.m_queued.push_back(1);r.m_queued.push_back(2);
+   r.m_dvdClock.now=10*frame+5000;r.m_dvdClock.paused=true;
+   for(int i=0;i<40;++i){r.m_presentstep=PRESENT_READY;r.PrepareNextRender();}
+   r.m_dvdClock.paused=false;
+   r.m_presentstep=PRESENT_READY;r.PrepareNextRender();
+   assert(r.m_clockSync.m_syncOffset==1000 && r.m_dvdClock.adjust==-1000);
+ }
+ // VideoBypassesFramebuffer() renderer paused: isPaused is false, m_dvdClock.IsPaused() is true.
+ {
+   window={};window.async=false;window.gfx.refresh=24;window.gfx.latencyMs=41.667;
+   CRenderManager r;r.m_fps=24;r.renderer.bypass=true;r.m_clockSync.m_enabled=true;
+   r.m_clockSync.m_syncOffset=1000;r.m_dvdClock.adjust=-1000;
+   r.m_Queue[0].pts=10*frame;
+   r.m_Queue[1].pts=12*frame;r.m_Queue[1].duration=frame;
+   r.m_queued.push_back(1);
+   r.m_dvdClock.now=10*frame+5000;r.m_dvdClock.paused=true;
+   for(int i=0;i<40;++i){r.m_presentstep=PRESENT_READY;r.PrepareNextRender();}
+   assert(r.m_clockSync.m_syncOffset==1000 && r.m_dvdClock.adjust==-1000 && r.m_clockSync.m_errCount==0);
+ }
+""")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 if __name__ == '__main__':
     unittest.main()

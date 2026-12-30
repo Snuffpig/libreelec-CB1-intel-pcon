@@ -116,16 +116,17 @@ struct CDVDVideoCodecFFmpeg {
  std::map<int64_t,std::vector<uint8_t>> m_av1DoviRpus;
  AVCodecContext context{};AVCodecContext* m_pCodecContext=&context;
  std::shared_ptr<dvbridge_fel> m_dvFel=std::make_shared<dvbridge_fel>();
- uint64_t m_dvLayerEpoch{};bool m_dvVideoWindow=false,m_dvFailed=false,m_eof=false,m_started=false,m_startedInput=false;
+ uint64_t m_dvLayerEpoch{};bool m_dvVideoWindow=false,m_dvFailed=false,m_eof=false,m_started=false,m_startedInput=false,m_dvEpochDrain=false;
  double m_dts{};int m_iLastKeyframe=0,resets=0;
  Hardware* m_pHardware=nullptr;
- void Reset(){++resets;m_dvLayerEpoch=0;m_dvVideoWindow=false;m_eof=false;}
+ void Reset(){++resets;m_dvLayerEpoch=0;m_dvVideoWindow=false;m_eof=m_startedInput=m_dvEpochDrain=false;}
  void ReportDVStartup(int,const char*){}
  bool AddData(const DemuxPacket& packet) ADD
 };
 struct CDemuxStream{};
 struct CDVDMsgDemuxerPacket{
  DemuxPacket* packet;
+ double m_seekTarget{};
  CDVDMsgDemuxerPacket(DemuxPacket* p,bool drop):packet(p){assert(!drop);}
 };
 struct Video{
@@ -133,7 +134,7 @@ struct Video{
  void SendMessage(std::shared_ptr<CDVDMsgDemuxerPacket>){++calls;}
 };
 struct CCurrentStream{
- enum{AV_SYNC_CHECK,AV_SYNC_NONE};int avsync=AV_SYNC_CHECK,packets=0;
+ enum{AV_SYNC_CHECK,AV_SYNC_NONE};int avsync=AV_SYNC_CHECK,packets=0;double startpts{};
 };
 struct CVideoPlayer{
  CCurrentStream m_CurrentVideo;Video output;Video* m_VideoPlayerVideo=&output;
@@ -163,6 +164,11 @@ int main(){
  assert(c.m_dvVideoWindow);
  p.doviLayerTimes.epoch=2;again=true;
  p.videoWindowed=false;p.videoDecodeOnly=false;
+ // The previous epoch still owns both decoders until its last picture has been handed over.
+ for(int n=0;n<2;++n)assert(!c.AddData(p)&&c.m_dvEpochDrain&&c.resets==0&&calls==2&&c.m_dvLayerEpoch==1);
+ c.m_eof=true; // The base has ended, but finished pictures are still waiting for their enhancement.
+ assert(!c.AddData(p)&&c.resets==0&&calls==2);
+ c.m_dvEpochDrain=false;
  assert(!c.AddData(p)&&c.resets==1&&submits==1);
  assert(c.AddData(p)&&c.resets==1&&submits==2&&c.m_dvLayerEpoch==2);
  assert(!c.m_dvVideoWindow);

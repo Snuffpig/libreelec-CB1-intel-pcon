@@ -1,6 +1,6 @@
 # Intel NUC 11 / DP-to-HDMI PCON Fork of LibreELEC CB1
 
-This is a dedicated fork of [CroqueMr/libreelec-CB1](https://github.com/CroqueMr/libreelec-CB1) (currently based on **`R2.3.2`**) maintaining DisplayPort-to-HDMI protocol converter (PCON) support for Intel Gen11+ / Gen12 systems.
+This is a dedicated fork of [CroqueMr/libreelec-CB1](https://github.com/CroqueMr/libreelec-CB1) (currently based on **`R3.0.0`**) maintaining DisplayPort-to-HDMI protocol converter (PCON) support for Intel Gen11+ / Gen12 systems.
 
 ## What this fork adds
 
@@ -22,13 +22,12 @@ This is a dedicated fork of [CroqueMr/libreelec-CB1](https://github.com/CroqueMr
    On Intel CM11EB boards with `i915.dv_pcon` enabled (not `0`), Kodi detects the board automatically and raises the integrated GPU minimum frequency from 100 to 900 MHz while a generated custom tone curve is active, provided the current limits start at 100 MHz and allow 900 MHz. It restores 100 MHz when the curve is released, and recovers 100 MHz on the next Kodi launch after an abnormal exit. Other boards and custom GPU limits are left untouched. No helper script or configuration file is needed.
 9. **GBM presentation latency (`kodi-9998-gbm-display-latency.patch`)**
    CB1 measures how many refreshes a picture takes. This patch counts them from the last vblank, as in [Kodi PR #31270](https://github.com/xbmc/xbmc/pull/31270) (merged upstream), and uses the queue depth on routes CB1 does not measure. Existing `<latency><delay>` offsets in `advancedsettings.xml` still apply.
-10. **Playback fixes not in CB1 R2.3.2 yet**
+10. **Playback fixes not in CB1 R3.0.0 yet**
     * `kodi-9999-native-width.patch` ([Kodi PR #31359](https://github.com/xbmc/xbmc/pull/31359)): keeps the native picture width when aspect rounding would otherwise trigger scaling.
-    * `kodi-9999-pcon-1-bluray-clip-joins.patch` ([CB1 Kodi PR #227](https://github.com/CroqueMr/xbmc/pull/227), merged in CB1 after R2.3.2): prevents picture freezes at Dolby Vision clip joins on Blu-ray disc folders.
-    * `kodi-9999-pcon-2-bluray-chosen-tracks.patch` ([CB1 Kodi PR #228](https://github.com/CroqueMr/xbmc/pull/228), merged in CB1 after R2.3.2): keeps the chosen audio and subtitle tracks when playing Blu-ray playlists directly.
     * `kodi-9999-pcon-3-upscaler-repeat.patch` ([CB1 Kodi PR #284](https://github.com/CroqueMr/xbmc/pull/284)): keeps shader-upscaled frames after a missed refresh instead of upscaling the same picture twice.
     * `kodi-9999-pcon-4-dv-edid-wait.patch` and `kodi-9999-pcon-5-edid-watchdog.patch` ([CB1 Kodi PR #285](https://github.com/CroqueMr/xbmc/pull/285)): waits up to 5 s (probing DisplayPort once a second and keeping the VAAPI decoder alive) if a TV drops its EDID briefly at a Dolby Vision start.
-11. **R2.x integration**
+11. **R3.x and earlier integration**
+    * **Changed on R3.0.0:** CB1 now includes the Blu-ray clip join and track selection fixes (#227 and #228). Both local patches have been removed.
     * **Changed on R2.3.2:** rebased onto CB1 `R2.3.2` (Linux 7.4, CB1 2.6). Dropped `0008-drm-cb1-displayport-range.patch` ([CB1 PR #694](https://github.com/CroqueMr/libreelec-CB1/pull/694)) and `kodi-9999-pcon-3-interlaced-upscaler-cadence.patch` ([CB1 Kodi PR #253](https://github.com/CroqueMr/xbmc/pull/253)), both now included in CB1 `R2.3.2`. Added `7.4/0102-drm-i915-exact-dp-pixel-clock.patch`, CM11EB generated tone curve GPU minimum (`kodi-9999-pcon-6`), NScale repeat (`kodi-9999-pcon-3`), and Dolby Vision EDID recovery (`kodi-9999-pcon-4` and `kodi-9999-pcon-5`).
     * **Added on R2.3.1:** backport of upstream CB1 PR #694 (now in R2.3.2). Our PCON output-state patch is numbered `0101` so it stays after CB1 patches.
     * **Dropped on R2.3.0:** our output telemetry (`linux-9985`, `kodi-9997` and the two NVIDIA patches), replaced by CB1's own version, and `kodi-9999-lookahead-startup-retry.patch`, which CB1 merged.
@@ -154,4 +153,4 @@ If it happens to you, please open an issue with the output of `dmesg | grep -E "
 
 **Developed by CroqueMr** (Copyright © 2026 CroqueMr).
 
-The prebuilt `R2.3.2-pcon*` distribution images (`.tar` and `.img.gz`) bundle the unmodified **CB1 NScale** and **CB1 NScale Fast** runtime files under `/usr/share/cb1/external-upscalers/` (including `LICENSE`, `NOTICE.md`, and `PORTING.md`) extracted from the official `CroqueMr/libreelec-CB1` `R2.3.2` release. These model files are licensed under [CC BY-ND 4.0](https://creativecommons.org/licenses/by-nd/4.0/) with the additional technical porting permission in `PORTING.md`, and are kept outside this Git repository.
+The prebuilt `R3.0.0-pcon*` distribution images (`.tar` and `.img.gz`) bundle the unmodified **CB1 NScale** and **CB1 NScale Fast** runtime files under `/usr/share/cb1/external-upscalers/` (including `LICENSE`, `NOTICE.md`, and `PORTING.md`) extracted from the official `CroqueMr/libreelec-CB1` `R3.0.0` release. These model files are licensed under [CC BY-ND 4.0](https://creativecommons.org/licenses/by-nd/4.0/) with the additional technical porting permission in `PORTING.md`, and are kept outside this Git repository.

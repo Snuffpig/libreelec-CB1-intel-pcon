@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 /* Appended to gui_final_hdr10.cpp's EGL/actual CompositeGui fixture. */
+#include "guilib/GUICoverage.h"
 #include <algorithm>
 #include <vector>
 #ifdef CB1_TEST_DISABLE_DV
@@ -9,10 +10,17 @@ namespace Drawing {
 struct CWinSystemBase {
   bool m_guiCompositing=true,nativeSDR=false;
   bool UsesNativeSDRBT2020() const {return nativeSDR;}
+  virtual bool UsesPremultipliedGui() const @@NATIVE_PMA@@
   virtual bool IsHdrComposite()const{return m_guiCompositing;}
   virtual bool UseGuiCoverageAlpha()const @@NATIVE_POLICY@@
 };
 struct Window:CWinSystemBase {
+  enum {DVBRIDGE_MODE_PLAYER_LED=1,DVBRIDGE_MODE_HDR10_EXPERT=2};
+  int m_dvConfiguredOutput=0;
+  struct {bool curve=false;} m_dvSelection;
+#ifdef HAVE_DVBRIDGE
+  bool UsesPremultipliedGui() const override @@CB1_PMA@@
+#endif
   bool m_cb1RestoringPreferences=false,m_dvOrdinaryFrame=false,m_hdrConversion=false;
   void* m_dvContext=nullptr;
   struct{bool captured=false;bool Captured()const{return captured;}}m_dvState;
@@ -77,12 +85,14 @@ GLuint guiProgram(const std::string& fragment){
   GLint linked;glGetProgramiv(p,GL_LINK_STATUS,&linked);assert(linked);return p;
 }
 std::string read(const std::string& path){std::ifstream f(path);std::stringstream s;s<<f.rdbuf();assert(f);return s.str();}
-void draw(int x,bool font,float alpha,const std::array<float,3>& colour={.8f,.8f,.8f}){
+void quadBlend(bool aperture,bool blending){@@QUAD_BLEND@@}
+void draw(int x,bool font,float alpha,const std::array<float,3>& colour={.8f,.8f,.8f},int quad=0){
   render.colour=colour;
   glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,inputTexture);
   const float pixel[]={1,1,1,alpha};glTexSubImage2D(GL_TEXTURE_2D,0,0,0,1,1,GL_RGBA,GL_FLOAT,pixel);
   if(font){CGUIFontTTFGLES glyph;assert(glyph.FirstBegin());}
   else {CGUITextureGLES image;image.Begin(0xffcccccc);}
+  if(quad)quadBlend(quad==2,true);
   glViewport(x,0,1,1);const float vertices[]={-1,-1,1,-1,-1,1,1,1};
   const GLuint p=font?fontProgram:textureProgram;const GLint pos=glGetAttribLocation(p,"a_pos");
   glVertexAttribPointer(pos,2,GL_FLOAT,GL_FALSE,0,vertices);glEnableVertexAttribArray(pos);
@@ -99,7 +109,12 @@ int main(int argc,char**argv){
   EGLint size[]={EGL_WIDTH,width,EGL_HEIGHT,height,EGL_NONE},version[]={EGL_CONTEXT_CLIENT_VERSION,3,EGL_NONE};
   EGLSurface surface=eglCreatePbufferSurface(display,config,size);EGLContext context=eglCreateContext(display,config,EGL_NO_CONTEXT,version);
   assert(eglMakeCurrent(display,surface,surface,context));
-  std::string shaders=argv[1];nativeProgram=program(Drawing::read(shaders+"/gles_gui_composite.frag"));
+  std::string shaders=argv[1],path=shaders+"/gles_gui_composite.frag";
+#ifdef CB1_TEST_DISABLE_DV
+  nativeProgram=compositeProgram(path,Drawing::read(path),false);
+#else
+  nativeProgram=compositeProgram(path,Drawing::read(path));
+#endif
   Drawing::fontProgram=Drawing::guiProgram(Drawing::read(shaders+"/gles_shader_fonts.frag"));
   Drawing::textureProgram=Drawing::guiProgram(Drawing::read(shaders+"/gles_shader_texture.frag"));
   const float lut[]={.8,.8,.8,1},input[]={1,1,1,.5};
@@ -107,14 +122,29 @@ int main(int argc,char**argv){
   GLuint target=texture(width,height,film.data());finalFramebuffer=framebuffer(target);
   unsigned failures=0;
   auto check=[&](bool pass,const char* reason){if(!pass){std::cerr<<reason<<'\n';++failures;}};
-  for(GLint format:{GL_RGBA32F,GL_RGBA8})for(bool font:{true,false})for(int mode=0;mode<9;mode++){
+  for(bool panel:{true,false})for(GLint format:{GL_RGBA32F,GL_RGBA8})for(bool font:{true,false})for(int mode=0;mode<9;mode++){
+    assert(!CScopedGUICoverage::Active());
+    CScopedGUICoverage scope(panel);
     auto&w=Drawing::window;w.m_guiCompositing=mode!=4;w.m_dvState.captured=mode==1||mode==6||mode==7;
     w.m_hdrConversion=mode==2||mode==3;w.m_dvContext=mode==5?&w:nullptr;
     w.m_cb1RestoringPreferences=mode==6;w.m_dvOrdinaryFrame=mode==7;w.nativeSDR=mode==8;
+    w.m_dvConfiguredOutput=mode==2?Drawing::Window::DVBRIDGE_MODE_HDR10_EXPERT:
+                           mode==3?0:Drawing::Window::DVBRIDGE_MODE_PLAYER_LED;
+#ifdef HAVE_DVBRIDGE
+    assert(w.UsesPremultipliedGui()==(mode==1||mode==2||w.nativeSDR));
+    if(mode==2){
+      w.m_dvSelection.curve=true;
+      assert(!w.UsesPremultipliedGui());
+      w.m_dvSelection.curve=false;
+    }
+#else
+    assert(w.UsesPremultipliedGui()==w.nativeSDR);
+#endif
     bool coverage=mode==1||mode==2||mode==3||mode==4||w.nativeSDR;
 #ifdef CB1_TEST_DISABLE_DV
     coverage=mode==4||w.nativeSDR;
 #endif
+    coverage |= panel;
     if(format==GL_RGBA8){
       glGenTextures(1,&guiTexture);glBindTexture(GL_TEXTURE_2D,guiTexture);
       glTexImage2D(GL_TEXTURE_2D,0,format,width,height,0,GL_RGBA,GL_UNSIGNED_BYTE,nullptr);
@@ -136,6 +166,8 @@ int main(int argc,char**argv){
       glScissor(4,0,1,1);glClear(GL_COLOR_BUFFER_BIT);glDisable(GL_SCISSOR_TEST);
       Drawing::draw(0,font,.5);Drawing::draw(1,font,.5);
       Drawing::draw(3,false,roundedEdge);Drawing::draw(4,font,.5);Drawing::draw(4,font,.5);
+      Drawing::draw(5,false,.5,{1,1,1},1);
+      Drawing::draw(5,false,.5,{0,0,0},2);
     };
     redraw();std::array<float,width*height*4> pixels{};
     readGUI(pixels);
@@ -143,12 +175,23 @@ int main(int argc,char**argv){
     check(std::abs(pixels[3]-(coverage?1.f:.75f))<=tolerance,"AA drawing changed opaque panel alpha");
     check(std::abs(pixels[7]-(coverage?.5f:.25f))<=tolerance,"standalone AA coverage is wrong");
     check(pixels[11]==0,"uncovered outside gained opacity");
+    const bool pma=w.UsesPremultipliedGui();
+    check(std::abs(pixels[20]-(pma?.25f:.5f))<=tolerance,"aperture RGB");
+    check(std::abs(pixels[23]-((panel||pma)?.25f:.125f))<=tolerance,"aperture alpha");
     const float edge=roundedEdge;
     // The shipped mediump shader rounds a non-dyadic asset-edge sample.
     const float shaderTolerance=std::max(tolerance,1.f/2048);
     check(std::abs(pixels[15]-(coverage?edge:edge*edge))<=shaderTolerance,"rounded edge lost its partial coverage");
     check(std::abs(pixels[19]-(coverage?1.f:.625f))<=tolerance,"repeated AA drawing punched panel opacity");
     for(unsigned c=0;c<3;c++)check(std::abs(pixels[c]-(.4f+.5f*(c+1)*.1f))<=shaderTolerance,"source RGB accumulation changed");
+    if(panel){
+      // A room face and a trail over the same opaque backing.
+      CScopedGUICoverage nested(false);
+      Drawing::draw(0,false,.5,{.7f,.5f,.2f},1);
+      Drawing::draw(0,false,.1,{.8f,.3f,.6f},1);
+      readGUI(pixels);
+      check(std::abs(pixels[3]-1.f)<=tolerance,"analyzer quad revealed video");
+    }
     std::array<float,2> final{};
     for(unsigned frame=0;frame<2;frame++){
       for(unsigned i=0;i<width*height;i++)for(unsigned c=0;c<4;c++)film[i*4+c]=c==3?1:frame?.8f:.2f;
@@ -164,6 +207,10 @@ int main(int argc,char**argv){
     glBindFramebuffer(GL_FRAMEBUFFER,guiFbo);std::array<float,width*height*4> cached{};
     readGUI(cached);
     check(pixels==cached,"final composition changed cached GUI pixels");redraw();
+    if(panel){
+      Drawing::draw(0,false,.5,{.7f,.5f,.2f},1);
+      Drawing::draw(0,false,.1,{.8f,.3f,.6f},1);
+    }
     readGUI(cached);check(pixels==cached,"redraw changed GUI coverage");
     std::cout<<(font?"font":"texture")<<" format="<<(format==GL_RGBA8?8:32)<<" mode="<<mode
       <<" panel="<<pixels[3]<<" glyph="<<pixels[7]<<" outside="<<pixels[11]<<" edge="<<pixels[15]

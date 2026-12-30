@@ -340,7 +340,10 @@ int main() {
         rows=(panel.findall('.//include[@content="DVInfoRow"]')+
               panel.findall('.//include[@content="DVStackedRow"]'))
         # Signal and colour occupy the same slot, depending on TV-led tunnelling.
-        self.assertEqual(len(rows),79)
+        audio=[row for row in rows if 'Property(CB1.Audio' in row.find('./param[@name="value"]').get('value')]
+        self.assertEqual(len(rows)-len(audio),79)
+        self.assertEqual([row.find('./param[@name="label"]').get('value') for row in audio],
+                         ['Renderer','Render layout'])
         view = [r for r in rows if 'Property(DV.View)' in r.find('./param[@name="value"]').get('value')]
         self.assertEqual(len(view), 1)
         self.assertIn('!String.IsEmpty(Window(playerprocessinfo).Property(DV.View))',
@@ -369,7 +372,7 @@ int main() {
         sections={s.find('./param[@name="label"]').get('value'):s.find('./param[@name="visible"]').get('value')
                   for s in panel.findall('.//include[@content="DVSection"]')
                   if s.find('./param[@name="visible"]') is not None}
-        used,sent=sections['Used by CB1'],sections['Metadata']
+        used,sent=sections['Used by CB1'],sections['Sent to TV']
         self.assertIn('!String.IsEmpty(Window(playerprocessinfo).Property(DV.ParsedBlocks))',sections['File metadata'])
         self.assertNotIn('DV.TransmittedBlocks',used)
         self.assertIn('!String.IsEmpty(Window(playerprocessinfo).Property(DV.AppliedBlocks))',used)

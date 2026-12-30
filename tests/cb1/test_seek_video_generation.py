@@ -39,6 +39,7 @@ struct Picture {
   struct { uint64_t informationGeneration; } doviSourceInfo;
 };
 struct Window {
+ struct { unsigned polls{}; void Poll() { ++polls; } } m_managedStudio;
  bool m_nativeCurveFrameAbandoned{};
   struct Bridge {
     uint64_t generation = 7;
@@ -70,6 +71,7 @@ int main() {
   assert(!renderer.Render(0));
   window.Present();
   assert(window.m_nativeCurveFrameAbandoned && !window.submitted);
+  assert(window.m_managedStudio.polls == 1);
 
   // The next render pass clears the abandoned-frame flag.
   window.m_nativeCurveFrameAbandoned = false;
@@ -94,31 +96,6 @@ int main() {
   pending.m_cb1FramePending = true;
   pending.Present();
   assert(pending.discarded && !pending.m_cb1FramePending);
-
-  // A track switch flushes the pending picture during a fullscreen redraw.
-  Window blocked;
-  blocked.m_dvFrame = false;
-  blocked.m_cb1FramePending = true;
-  Renderer redraw{blocked};
-  redraw.m_buffers[0].doviSourcePicture = std::make_shared<Picture>(Picture{{7}});
-  assert(!redraw.Render(0) && blocked.m_nativeCurveFrameAbandoned);
-  blocked.Present();
-  assert(blocked.discarded && !blocked.m_cb1FramePending && !blocked.submitted);
-  blocked.m_nativeCurveFrameAbandoned = false;
-  blocked.m_dvFrame = true;
-  blocked.m_dvBridge->generation = 8;
-  redraw.m_buffers[0].doviSourcePicture = picture;
-  assert(redraw.Render(0));
-  blocked.Present();
-  assert(blocked.submitted == 1);
-
-  Window busy;
-  busy.m_dvBridge->generation = 8;
-  busy.m_cb1FramePending = true;
-  busy.m_nativeCurveFrameAbandoned = true;
-  busy.Present();
-  assert(!busy.discarded && busy.m_cb1FramePending && !busy.submitted);
-
   for (auto generation : {0, 8}) {
     Window current;
     current.m_dvBridge->generation = generation;

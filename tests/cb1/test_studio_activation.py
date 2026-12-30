@@ -90,19 +90,25 @@ struct CNetworkServices {
   bool IsWebserverRunning(){return m_settings->running;}
   bool StartWebserver(){return m_settings->Start();}
   bool StopWebserver(){return m_settings->Stop();}
-  bool ActivateStudio();
+  bool ActivateStudio(bool requireConfirmation=false);
   void ChangeStudioPassword();
 };
 thread_local const char* studioConfirmedSetting=nullptr;
 bool SetConfirmedStudioBool(CSettings& settings,const char* id,bool value) CONFIRMED
 bool ReadStudioPassword(std::string& password) READ
-bool CNetworkServices::ActivateStudio() ACTIVATE
+bool CNetworkServices::ActivateStudio(bool requireConfirmation) ACTIVATE
 void CNetworkServices::ChangeStudioPassword() RESET
 void dialogs(bool consent,std::initializer_list<std::pair<bool,std::string>> inputs={}) {
   HELPERS::consent=consent;HELPERS::questions=0;HELPERS::notices=0;HELPERS::lastNotice=0;HELPERS::onConsent={};
   CGUIKeyboardFactory::inputs=inputs;
 }
 int main(){
+  { CNetworkServices n;auto& s=*n.m_settings;
+    s.server=true;s.running=true;s.password="existing";dialogs(false);
+    assert(!n.ActivateStudio(true)&&!s.studio&&s.running&&s.writes==0&&HELPERS::questions==1);
+    dialogs(true);
+    assert(n.ActivateStudio(true)&&s.studio&&s.running&&s.writes==1&&HELPERS::questions==1);
+  }
   { CNetworkServices n;auto& s=*n.m_settings;
     s.server=true;s.running=true;s.password="existing";dialogs(true);
     assert(n.ActivateStudio()&&s.studio&&s.password=="existing"&&s.starts==0);
@@ -194,17 +200,21 @@ int main(){
 #include <cstdint>
 #include <string>
 std::string FormatStudioURL(const std::string& address, uint16_t port4, bool tls4,
-                            uint16_t port6, bool tls6) BODY
+                            uint16_t port6, bool tls6, bool remote = false) BODY
 int main(){
   assert(FormatStudioURL("192.168.0.90",8080,false,8443,true)=="http://192.168.0.90:8080/cb1/");
   assert(FormatStudioURL("fd00::1",8080,false,8443,true)=="https://[fd00::1]:8443/cb1/");
+  assert(FormatStudioURL("192.168.0.90",8080,false,8443,true,true)=="http://192.168.0.90:8080/cb1/remote/");
+  assert(FormatStudioURL("fd00::1",8080,false,8443,true,true)=="https://[fd00::1]:8443/cb1/remote/");
+  assert(FormatStudioURL("fd00::1",8080,false,0,false,true).empty());
   assert(FormatStudioURL("10.0.0.1",443,true,0,false)=="https://10.0.0.1:443/cb1/");
   assert(FormatStudioURL("fd00::1",8080,false,0,false).empty());
   assert(FormatStudioURL("192.168.0.90",0,false,8443,true).empty());
   for(const char* address: {"","localhost","127.99.0.1","::1","::","0.0.0.0","224.0.0.1",
     "ff02::1","fe80::1%eth0","fe80::1","[fd00::1]","10.0.0.1:8080","fred:secret@10.0.0.1",
     "10.0.0.1/path","10.0.0.1\n","::ffff:192.168.0.90"})
-    assert(FormatStudioURL(address,8080,true,8443,true).empty());
+    for(bool remote : {false,true})
+      assert(FormatStudioURL(address,8080,true,8443,true,remote).empty());
   assert(FormatStudioURL(std::string("10.0.0.1\0evil",14),8080,true,8443,true).empty());
 }
 """.replace("BODY", implementation)
